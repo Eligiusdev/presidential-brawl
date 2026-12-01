@@ -1,7 +1,7 @@
 name: Validate Wasm render bridge
 on:
   push:
-    branches: [mejora/pixi-combate-experimental]
+    branches: [mejora/pixi-combate-experimental, mejora/beta-movil-arranque]
 permissions:
   contents: read
 jobs:
