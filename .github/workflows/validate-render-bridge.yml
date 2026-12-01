@@ -2,6 +2,12 @@ name: Validate Wasm render bridge
 on:
   push:
     branches: [mejora/pixi-combate-experimental, mejora/beta-movil-arranque]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'engine/**'
+      - '.github/workflows/validate-render-bridge.yml'
 permissions:
   contents: read
 jobs:
@@ -17,6 +23,7 @@ jobs:
           go-version-file: engine/go.mod
           cache: false
       - run: npm ci --prefix frontend
+      - run: npm run lint --prefix frontend
       - run: go test ./...
         working-directory: engine
       - run: bash scripts/check-rollback-parity.sh
