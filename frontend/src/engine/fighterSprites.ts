@@ -35,6 +35,15 @@ export function fighterArtPath(d: PresidentData) {
   return (import.meta.env?.BASE_URL ?? '/') + 'assets/fighters/' + dir + '/';
 }
 
+const selectionOnlyArt = new Set(['xijinping', 'kimjongun']);
+
+export function fighterSelectionPath(fighter: PresidentData) {
+  if (selectionOnlyArt.has(fighter.id)) {
+    return (import.meta.env?.BASE_URL ?? '/') + 'assets/fighters/' + fighter.id + '/';
+  }
+  return fighterArtPath(fighter);
+}
+
 export function fighterAsset(path: string, file: string) {
   return `${path}${file}?art=2`;
 }

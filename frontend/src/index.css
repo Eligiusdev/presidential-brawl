@@ -2243,14 +2243,7 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   .versus-profile[open] { inset-inline-end: 5px; }
   .versus-model-info > span { display: none; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .versus-model-art > img { animation: versus-idle 3.4s ease-in-out infinite alternate; }
-  .versus-model-art > .versus-model-mirror { animation-delay: -.9s; }
-}
-@keyframes versus-idle {
-  from { translate: 0 0; }
-  to { translate: 0 -3px; }
-}
+
 
 @media (pointer: coarse) {
   .versus-select .ob-top-actions button,
@@ -2431,7 +2424,7 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
 }
 .fighter-grid .ob-tile-art { height: clamp(33px, 8dvh, 74px); }
 .versus-model-art > .fighter-showcase-body { width: 100%; height: 100%; min-height: 0; }
-.versus-model-art .fighter-showcase-body canvas { image-rendering: pixelated; }
+.versus-model-art .fighter-showcase-body canvas { image-rendering: auto; }
 .online-duel-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; min-height: 0; margin-left: 24%; }
 @media (orientation: landscape) and (min-width: 650px) {
   .versus-character-step { position: relative; display: grid; grid-template: minmax(0, 1fr) / 23% minmax(0, 1fr) 23%; gap: 0; }
@@ -2455,4 +2448,19 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   .online-selection-duel .ob-players-overlay { max-height: 25%; }
   .online-selection-duel .ob-roster { grid-area: 1 / 2; align-self: center; z-index: 2; }
   .online-selection-duel .fighter-grid { max-height: min(48dvh, 430px); }
+}
+
+/* Keep menu illustrations within the resolution of the original artwork. */
+.versus-model-art > img.selection-artwork,
+.ob-hero-fighter > img.selection-artwork {
+  max-width: min(100%, 440px, var(--selection-art-width, 144px));
+  max-height: min(100%, var(--selection-art-height, 212px));
+  image-rendering: auto;
+  object-position: bottom;
+}
+.selection-artwork-placeholder {
+  position: absolute;
+  inset: auto 0 0;
+  margin-inline: auto;
+  pointer-events: none;
 }

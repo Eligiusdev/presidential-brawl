@@ -1,6 +1,7 @@
+import { SelectionArtwork } from './SelectionArtwork';
 import { rosterCategories, RosterGeography, useRosterGeography } from './RosterGeography';
 import { fighterCountry, historicalCountryReference } from '../data/fighterCountries';
-import { fighterArtPath, fighterAsset } from '../engine/fighterSprites';
+import { fighterSelectionPath } from '../engine/fighterSprites';
 import { FighterName } from './FighterName';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bot, ChevronLeft, ChevronRight, Settings, Sliders, Swords, Users } from 'lucide-react';
@@ -230,7 +231,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
 export function VersusModel({ fighter, label, selected, facingLeft, onSelect }: {
   fighter: PresidentData; label: string; selected: boolean; facingLeft?: boolean; onSelect?: () => void;
 }) {
-  const path = fighterArtPath(fighter);
+  const path = fighterSelectionPath(fighter);
   const country = fighterCountry(fighter.id);
   const Tag = onSelect ? 'button' : 'div';
   return <Tag type={onSelect ? 'button' : undefined} className="versus-model" aria-pressed={onSelect ? selected : undefined} data-gamepad-initial={onSelect && selected || undefined}
@@ -239,7 +240,7 @@ export function VersusModel({ fighter, label, selected, facingLeft, onSelect }: 
       <img src={country.asset} alt="" draggable={false} />
     </span>}
     <span className="versus-model-art">
-      {path ? <VersusModelImage key={path} path={path} facingLeft={facingLeft} /> : <FighterPreview president={fighter} selected large facingLeft={facingLeft} />}
+      {path ? <SelectionArtwork key={path} path={path} facingLeft={facingLeft} /> : <FighterPreview president={fighter} selected large facingLeft={facingLeft} />}
     </span>
     <span className="versus-model-info">
       <small>{label}</small>
@@ -247,17 +248,4 @@ export function VersusModel({ fighter, label, selected, facingLeft, onSelect }: 
       <span>{fighter.title} · {fighter.era}</span>
     </span>
   </Tag>;
-}
-
-function VersusModelImage({ path, facingLeft }: { path: string; facingLeft?: boolean }) {
-  const [loaded, setLoaded] = useState(false);
-  return <>
-    <img src={fighterAsset(path, 'selection.webp')} alt="" draggable={false} decoding="async"
-      fetchPriority="high" onLoad={() => setLoaded(true)}
-      className={facingLeft ? 'versus-model-mirror' : undefined}
-      style={{ visibility: loaded ? undefined : 'hidden' }} />
-    {!loaded && <img src={fighterAsset(path, 'thumb.webp')} alt="" draggable={false}
-      className={facingLeft ? 'versus-model-mirror' : undefined}
-      style={{ position: 'absolute', inset: 0 }} />}
-  </>;
 }
