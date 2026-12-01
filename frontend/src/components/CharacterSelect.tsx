@@ -1,3 +1,4 @@
+import { fighterCountry } from '../data/fighterCountries';
 import { FighterName } from './FighterName';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { ultimateText } from '../engine/presidentUltimates';
@@ -22,7 +23,7 @@ function normalizeSearch(value: string) {
 }
 
 export function matchesSearch(fighter: PresidentData, query: string) {
-  return normalizeSearch(`${fighter.name} ${fighter.title}`).includes(normalizeSearch(query));
+  return normalizeSearch(`${fighter.name} ${fighter.title} ${fighterCountry(fighter.id)?.name ?? ''}`).includes(normalizeSearch(query));
 }
 
 export function matchesFilter(fighter: PresidentData, filter: RegionFilter) {

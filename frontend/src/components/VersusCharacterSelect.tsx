@@ -1,3 +1,4 @@
+import { fighterCountry, historicalCountryReference } from '../data/fighterCountries';
 import { fighterArtPath, fighterAsset } from '../engine/fighterSprites';
 import { FighterName } from './FighterName';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +13,7 @@ import { RosterDisplay, REGION_TABS, matchesFilter, matchesSearch, useRosterDisp
 import type { GameConfig, PresidentData } from '../types/game';
 
 const filterOrder: Partial<Record<RegionFilter, number>> = { all: 0, current: 1, former: 2 };
-const versusFilters = [...REGION_TABS].sort((a, b) => (filterOrder[a.id] ?? 3) - (filterOrder[b.id] ?? 3));
+const versusFilters = REGION_TABS.filter(category => ['all', 'current', 'former', 'new', 'mythic'].includes(category.id)).sort((a, b) => (filterOrder[a.id] ?? 3) - (filterOrder[b.id] ?? 3));
 
 interface Props {
   roster: PresidentData[];
@@ -33,6 +34,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
   const display = useRosterDisplay();
   const { query } = display;
   const [filter, setFilter] = useState<RegionFilter>('all');
+  const [location, setLocation] = useState('');
   const [choosingStage, setChoosingStage] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const rosterRail = useRef<HTMLDivElement>(null);
@@ -43,7 +45,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
   }, [choosingStage]);
   useLayoutEffect(() => {
     if (rosterRail.current) rosterRail.current.scrollLeft = 0;
-  }, [roster, filter, query]);
+  }, [roster, filter, query, location]);
   useLayoutEffect(() => {
     arenaRail.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [choosingStage, stageSel]);
@@ -53,11 +55,32 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
     setChoosingStage(next);
   };
   const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
-  const filteredRoster = useMemo(() => {
-    const list = roster.filter(d => matchesFilter(d, filter) && matchesSearch(d, query));
-    if (filter === 'current' || filter === 'former') list.sort((a, b) => (b.termStart ?? 0) - (a.termStart ?? 0));
-    return list;
-  }, [roster, filter, query]);
+  const countriesByContinent = useMemo(() => {
+    const grouped = new Map<string, Map<string, { name: string; fighters: PresidentData[] }>>();
+    const list = roster.filter(fighter => matchesFilter(fighter, filter));
+    if (filter === 'current' || filter === 'former') {
+      list.sort((a, b) => (b.termStart ?? 0) - (a.termStart ?? 0));
+    }
+    for (const fighter of list) {
+      const country = fighterCountry(fighter.id);
+      const continent = country?.continent ?? 'Sin región';
+      const code = country?.code ?? 'other';
+      const countries = grouped.get(continent) ?? new Map<string, { name: string; fighters: PresidentData[] }>();
+      const group = countries.get(code) ?? { name: country?.name ?? 'Otros', fighters: [] };
+      group.fighters.push(fighter);
+      countries.set(code, group);
+      grouped.set(continent, countries);
+    }
+    return [...grouped].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([continent, countries]) => ({
+      continent, countries: [...countries].sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es')),
+    }));
+  }, [roster, filter]);
+  const visibleCountries = countriesByContinent.flatMap(({ continent, countries }) =>
+    countries.flatMap(([code, group]) => {
+      if (location && location !== code && location !== continent) return [];
+      const fighters = group.fighters.filter(fighter => matchesSearch(fighter, query));
+      return fighters.length ? [{ code, continent, name: group.name, fighters }] : [];
+    }));
   const p1 = roster[sel[0]] || roster[0];
   const p2 = roster[sel[1]] || roster[0];
   const info = activeSlot === 0 ? p1 : p2;
@@ -162,10 +185,20 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
             <div className="versus-filters ob-filters" aria-label="Categorías">
               {versusFilters.map(rt => {
                 const count = roster.filter(f => matchesFilter(f, rt.id)).length;
-                return <button key={rt.id} type="button" aria-pressed={filter === rt.id} onClick={() => { sound.uiClick(); setFilter(rt.id); }}>{rt.label} <span className="ob-filter-count">{count}</span></button>;
+                return <button key={rt.id} type="button" aria-pressed={filter === rt.id} onClick={() => { sound.uiClick(); setFilter(rt.id); setLocation(''); }}>{rt.label} <span className="ob-filter-count">{count}</span></button>;
               })}
             </div>
-            <RosterDisplay display={display} />
+            <div className="versus-roster-tools">
+              <select aria-label="Filtrar por continente o país" value={location}
+                onChange={event => { sound.uiClick(); setLocation(event.target.value); }}>
+                <option value="">Continente o país</option>
+                {countriesByContinent.map(({ continent, countries }) => <optgroup key={continent} label={continent}>
+                  <option value={continent}>Todo · {continent}</option>
+                  {countries.map(([code, group]) => <option key={code} value={code}>{group.name}</option>)}
+                </optgroup>)}
+              </select>
+              <RosterDisplay display={display} />
+            </div>
           </div>
           <div className="versus-roster-rail" ref={rosterRail} aria-label="Personajes"
             onWheel={event => {
@@ -173,26 +206,31 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
                 event.currentTarget.scrollLeft += event.deltaY;
               }
             }}>
-            {!filteredRoster.length && <p role="status">No se encontraron luchadores.</p>}
-            {filteredRoster.map(d => {
-              const realIdx = roster.indexOf(d);
-              const isP1 = realIdx === sel[0];
-              const isP2 = realIdx === sel[1];
-              const mine = activeSlot === 0 ? isP1 : isP2;
-              const ring = isP1 && isP2 ? '#a855f7' : isP1 ? '#ffcc33' : isP2 ? '#38bdf8' : undefined;
-              return (
-                <button key={d.id} type="button" aria-pressed={mine} className={`ob-tile ${mine ? 'mine' : ''} ${(isP1 || isP2) && !mine ? 'taken' : ''}`}
-                  style={ring ? { ['--ring' as any]: ring } : undefined}
-                  onClick={() => pick(realIdx)}>
-                  <span className="ob-tile-art"><FighterPreview president={d} selected={isP1 || isP2} /></span>
-                  <span className="ob-tile-name"><FighterName fighter={d} /></span>
-                  {(isP1 || isP2) && <span className="ob-tile-badges">
-                    {isP1 && <span className="ob-badge" style={{ background: '#ffcc33' }}>J1</span>}
-                    {isP2 && <span className="ob-badge" style={{ background: '#38bdf8' }}>{vsAI ? 'IA' : 'J2'}</span>}
-                  </span>}
-                </button>
-              );
-            })}
+            {!visibleCountries.length && <p role="status">No se encontraron luchadores.</p>}
+            {visibleCountries.flatMap(({ code, continent, name, fighters }) => [
+              <div key={`country-${code}`} className="versus-country-divider">
+                <small>{continent}</small>
+                <strong>{name}</strong>
+              </div>,
+              ...fighters.map(d => {
+                const realIdx = roster.indexOf(d);
+                const isP1 = realIdx === sel[0];
+                const isP2 = realIdx === sel[1];
+                const mine = activeSlot === 0 ? isP1 : isP2;
+                const ring = isP1 && isP2 ? '#a855f7' : isP1 ? '#ffcc33' : isP2 ? '#38bdf8' : undefined;
+                return (
+                  <button key={d.id} type="button" aria-pressed={mine} className={`ob-tile ${mine ? 'mine' : ''} ${(isP1 || isP2) && !mine ? 'taken' : ''}`}
+                    style={ring ? { ['--ring' as any]: ring } : undefined}
+                    onClick={() => pick(realIdx)}>
+                    <span className="ob-tile-art"><FighterPreview president={d} selected={isP1 || isP2} /></span>
+                    <span className="ob-tile-name"><FighterName fighter={d} /></span>
+                    {(isP1 || isP2) && <span className="ob-tile-badges">
+                      {isP1 && <span className="ob-badge" style={{ background: '#ffcc33' }}>J1</span>}
+                      {isP2 && <span className="ob-badge" style={{ background: '#38bdf8' }}>{vsAI ? 'IA' : 'J2'}</span>}
+                    </span>}
+                  </button>
+                );
+              })])}
           </div>
           <div className="ob-roster-actions">
             <div className="flex gap-2">
@@ -219,8 +257,12 @@ function VersusModel({ fighter, label, selected, facingLeft, onSelect }: {
   fighter: PresidentData; label: string; selected: boolean; facingLeft?: boolean; onSelect: () => void;
 }) {
   const path = fighterArtPath(fighter);
+  const country = fighterCountry(fighter.id);
   return <button type="button" className="versus-model" aria-pressed={selected} data-gamepad-initial={selected || undefined}
     onClick={() => { sound.uiClick(); onSelect(); }}>
+    {country && <span className="versus-model-flag" title={historicalCountryReference.has(fighter.id) ? `Referencia geográfica actual: ${country.name}` : country.name}>
+      <img src={country.asset} alt="" draggable={false} />
+    </span>}
     <span className="versus-model-art">
       {path ? <img key={path} src={fighterAsset(path, 'selection.webp')} alt="" draggable={false}
         className={facingLeft ? 'versus-model-mirror' : undefined} /> : <FighterPreview president={fighter} selected large />}
