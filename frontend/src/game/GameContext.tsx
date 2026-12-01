@@ -323,7 +323,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   videoRef.current = config.video;
 
   useEffect(() => {
-    if (screen === 'SELECT') void preloadMatchArt([roster[sel[0]], roster[sel[1]]].filter(Boolean));
+    if (screen === 'SELECT') {
+      void preloadMatchArt([roster[sel[0]], roster[sel[1]]].filter(Boolean));
+      void engineRef.current?.prepareLocalSimulation();
+    }
   }, [screen, roster, sel]);
 
   const startWithArt = useCallback(async (first: number, second: number, start: () => void) => {
@@ -335,7 +338,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     let deadline = 0;
     try {
       await Promise.race([
-        preloadMatchArt([engine.roster[first], engine.roster[second]].filter(Boolean)),
+        Promise.all([
+          preloadMatchArt([engine.roster[first], engine.roster[second]].filter(Boolean)),
+          engine.prepareLocalSimulation(),
+        ]),
         new Promise<void>(resolve => { deadline = window.setTimeout(resolve, 1400); }),
       ]);
       if (from === screenRef.current && !onlineActive.current) {

@@ -708,7 +708,8 @@ func (m *Match) updateProjectiles() {
 		}
 		p.Life--
 		for _, u := range m.UltEffects {
-			if u.Specialized == nil || u.F == p.Owner || !u.Specialized.Active { continue }
+			if u.Specialized == nil || u.F == p.Owner || !u.Specialized.Active ||
+				!overlaps(Rect{p.X, p.Y, p.W, p.H}, u.Specialized.Box) { continue }
 			if hasFlag(u, "clear") || hasFlag(u, "reflect") {
 				if hasFlag(u, "reflect") {
 					p.Owner = u.F; p.VX = -p.VX; p.Dir = -p.Dir
