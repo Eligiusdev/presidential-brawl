@@ -103,6 +103,7 @@ type RichFighter struct {
 }
 
 type RichSnapshot struct {
+	TagAssistTicks *[2]uint8 `json:"tagAssistTicks,omitempty"`
 	TagAssistIDs *[2]string `json:"tagAssistIds,omitempty"`
 	Frame     int `json:"frame,omitempty"`
 	Type      string `json:"type"`
@@ -175,7 +176,9 @@ func (m *Match) richSnapshot() *RichSnapshot {
 	}
 	if m.Tag != nil {
 		snap.TagAssistIDs = &[2]string{}
+		snap.TagAssistTicks = &[2]uint8{}
 		for seat, team := range m.Tag.Teams {
+			snap.TagAssistTicks[seat] = team.AssistTicks
 			if team.AssistTicks != 0 { snap.TagAssistIDs[seat] = team.Members[team.AssistMember].FighterID }
 		}
 	}

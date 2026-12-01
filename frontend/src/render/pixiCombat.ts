@@ -2,7 +2,7 @@ import 'pixi.js/prepare';
 import { Application, Assets, BitmapText, Container, ImageSource, Rectangle, Sprite, Texture } from 'pixi.js';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
-import { fighterAtlasArt } from '../engine/fighterSprites';
+import { fighterAtlasArt, frameAt, spriteAction } from '../engine/fighterSprites';
 import { stageArtUrl } from '../engine/stageAtmosphere';
 import type { MatchSnapshot } from '../network/matchState';
 import { createFighterVisualSync } from './syncFighterVisuals';
@@ -11,6 +11,7 @@ import { createPixiTagHUD } from './pixiTagHUD';
 import { createArenaAtlas } from './pixiArenaArt';
 import { Field, MAX_PLAYERS, STRIDE } from './wasmBridge';
 
+const pilot = new Set(['aquiles', 'bolivar', 'lincoln']);
 const clips = ['guard', 'walk', 'jump', 'walk', 'slash', 'hurt'] as const;
 const WIDTH = 1440;
 const HEIGHT = 810;
@@ -76,15 +77,17 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
         if (!art) throw new Error(`Missing fighter atlas: ${id}`);
         const source = new ImageSource({ resource: art.atlas });
         ownedSources.push(source);
-        return clips.map(clip => {
-          const animation = art.meta.animations[clip] ?? art.meta.animations.guard;
-          const pose = art.meta.poses[animation.frames[0].pose];
+        const makePose = (pose: typeof art.meta.poses[string]) => {
           const [x, y, width, height] = pose.region;
           const texture = new Texture({ source, frame: new Rectangle(x, y, width, height),
             defaultAnchor: { x: pose.anchor[0] / width, y: pose.anchor[1] / height } });
           ownedTextures.push(texture);
           return { texture, scale: pose.scale };
-        });
+        };
+        const poses = new Map(Object.entries(art.meta.poses).filter(([key]) => pilot.has(id) ||
+          clips.some(clip => (art.meta.animations[clip] ?? art.meta.animations.guard).frames[0].pose === key)).map(([key, pose]) => [key, makePose(pose)]));
+        const atlas = clips.map(clip => poses.get((art.meta.animations[clip] ?? art.meta.animations.guard).frames[0].pose)!);
+        return Object.assign(atlas, { poses, animations: art.meta.animations });
       })()] as const;
     }));
     // Wait for every upload source before constructing or destroying the scene.
@@ -134,7 +137,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       ultimate.width = 0;
       card.addChild(panel, label, status, track, ultimate);
       (teams ? unusedCards : hud).addChild(card);
-      return { root, hud: card, fighterId: id, body, poses: atlas?.map(pose => pose.texture) ?? [], atlas,
+      return { root, hud: card, fighterId: id, body, poses: pilot.has(id) ? [] : atlas?.map(pose => pose.texture) ?? [], atlas,
         ultimate, ultimateWidth: BAR_WIDTH,
         setStatus: (damage: number, stocks: number) => { status.text = `${damage}% · ${stocks} vidas`; },
       };
@@ -142,6 +145,18 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     for (const shot of shots) world.addChild(shot);
     world.addChild(ultimates.signatures);
     for (const particle of particles) world.addChild(particle);
+    const usePilotStage = stage.id === 'narino';
+    if (usePilotStage) background.tint = 0xbcc8d5;
+    const shadows = visuals.map(visual => {
+      const shadow = new Sprite(Texture.WHITE);
+      shadow.anchor.set(.5);
+      shadow.width = 38;
+      shadow.height = 4;
+      shadow.tint = 0x131724;
+      shadow.alpha = .38;
+      visual.root.addChildAt(shadow, 0);
+      return shadow;
+    });
     const sync = createFighterVisualSync(visuals);
     const tagHUD = teams && createPixiTagHUD(hud, teams, id => readyPoses.get(id)?.[0] ?? Texture.EMPTY);
     const fallback = new Float32Array(MAX_PLAYERS * STRIDE);
@@ -174,15 +189,30 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
             if (visual.fighterId === id) continue;
             visual.fighterId = id;
             visual.atlas = readyAtlases.get(id);
-            visual.poses = readyPoses.get(id) ?? emptyPoses;
+            visual.poses = pilot.has(id) ? emptyPoses : readyPoses.get(id) ?? emptyPoses;
           }
           tagHUD?.(tagState, snapshot.tick);
         }
         sync(state);
         for (let i = 0; i < visuals.length; i++) {
-          const { body, atlas } = visuals[i];
-          const pose = atlas?.[state[i * STRIDE + Field.Pose]];
+          const { body, atlas, fighterId } = visuals[i];
+          const base = i * STRIDE;
+          const poseIndex = state[base + Field.Pose];
+          const player = snapshot.players[i];
+          shadows[i].visible = usePilotStage && (poseIndex === 0 || poseIndex === 1 || poseIndex === 4) && Boolean(player?.on);
+          let pose = atlas?.[poseIndex];
+          if (atlas && pilot.has(fighterId)) {
+            const [clip, time] = player ? spriteAction(player, snapshot.tick) :
+              [fighterId === 'aquiles' ? 'up' : 'slash', 24 - (snapshot.tagAssistTicks?.[i - 2] ?? 24)] as const;
+            const animation = atlas.animations[clip] ?? atlas.animations.guard;
+            pose = atlas.poses.get(frameAt(animation, time)) ?? pose;
+          }
+          const facing = state[base + Field.Facing] < 0 ? -1 : 1;
+          if (pilot.has(fighterId) && poseIndex === 0) {
+            body.rotation = facing * (fighterId === 'aquiles' ? .055 : fighterId === 'bolivar' ? .09 : -.045);
+          } else if (body.rotation !== 0) body.rotation = 0;
           if (pose) {
+            if (body.texture !== pose.texture) body.texture = pose.texture;
             body.anchor.copyFrom(pose.texture.defaultAnchor!);
             body.scale.set(body.scale.x < 0 ? -pose.scale : pose.scale, pose.scale);
           }

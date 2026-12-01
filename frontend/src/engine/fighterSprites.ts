@@ -106,7 +106,7 @@ export function frameAt(clip: Clip, tick: number) {
   return clip.frames[clip.frames.length - 1].pose;
 }
 
-export function spriteAction(f: RenderFighterState, tick: number): [ClipName, number] {
+export function spriteAction(f: Pick<RenderFighterState, 'winning' | 'winT' | 'stun' | 'maxStun' | 'pickupT' | 'wpn' | 'shootRecoil' | 'wk' | 'reloadT' | 'reloadDur' | 'atk' | 'on' | 'vy' | 'jumpTick' | 'landT' | 'crouch' | 'vx' | 'dashT'>, tick: number): [ClipName, number] {
   if (f.winning) return ['victory', f.winT ?? 0];
   if (f.stun > 0) return ['hurt', Math.max(0, (f.maxStun ?? 14) - f.stun)];
   if (f.pickupT) return f.pickupT > 6 ? ['crouch', 0] : ['land', 14 - f.pickupT];
