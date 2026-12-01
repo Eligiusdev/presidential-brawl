@@ -111,12 +111,25 @@ func (m *Match) updateTagTeam(f *Fighter, input Input) {
 		team.AssistTicks--
 		if team.AssistTicks == 16 && f.Dead == 0 {
 			member := president(team.Members[team.AssistMember].FighterID)
-			m.addProjectile(&Projectile{
+			shot := &Projectile{
 				X: team.AssistX, Y: team.AssistY, W: 24, H: 20, VX: float64(team.AssistFacing) * 10,
 				Dir: team.AssistFacing, Life: 35, Kind: "pulse", Owner: f.Slot,
 				OwnerColor: member.Palette.Base, OwnerHighlight: member.Palette.Highlight,
 				Dmg: 5 * member.Stats.Power, BK: 3.4, KS: .1, Ang: -20,
-			})
+			}
+			switch member.ID {
+			case "bolivar":
+				shot.Kind, shot.W, shot.H, shot.Life = "rayo", 52, 13, 18
+				shot.VX, shot.BK = float64(shot.Dir)*13, 5
+			case "aquiles":
+				shot.Kind, shot.W, shot.H, shot.Life = "orb", 35, 50, 13
+				shot.VX, shot.VY, shot.Ang = float64(shot.Dir)*6, -1.5, -80
+			case "lincoln":
+				shot.Kind, shot.W, shot.H, shot.Life = "suelo", 44, 17, 29
+				shot.Y = team.AssistY + 32
+				shot.VX, shot.BK, shot.Ang = float64(shot.Dir)*7, 6, -12
+			}
+			m.addProjectile(shot)
 		}
 	}
 	if f.Dead > 0 || f.Stocks == 0 || m.WinnerPi != nil {
