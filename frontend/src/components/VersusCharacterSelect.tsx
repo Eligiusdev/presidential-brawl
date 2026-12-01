@@ -1,3 +1,4 @@
+import { rosterCategories, RosterGeography, useRosterGeography } from './RosterGeography';
 import { fighterCountry, historicalCountryReference } from '../data/fighterCountries';
 import { fighterArtPath, fighterAsset } from '../engine/fighterSprites';
 import { FighterName } from './FighterName';
@@ -9,11 +10,8 @@ import { ultimateText } from '../engine/presidentUltimates';
 import { sound } from '../audio/soundEngine';
 import { stageArtUrl } from '../engine/stageAtmosphere';
 import { STAGES_DATA } from '../data/stages';
-import { RosterDisplay, REGION_TABS, matchesFilter, matchesSearch, useRosterDisplay, type RegionFilter } from './CharacterSelect';
+import { RosterDisplay, matchesFilter, useRosterDisplay, type RegionFilter } from './CharacterSelect';
 import type { GameConfig, PresidentData } from '../types/game';
-
-const filterOrder: Partial<Record<RegionFilter, number>> = { all: 0, current: 1, former: 2 };
-const versusFilters = REGION_TABS.filter(category => ['all', 'current', 'former', 'new', 'mythic'].includes(category.id)).sort((a, b) => (filterOrder[a.id] ?? 3) - (filterOrder[b.id] ?? 3));
 
 interface Props {
   roster: PresidentData[];
@@ -34,7 +32,8 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
   const display = useRosterDisplay();
   const { query } = display;
   const [filter, setFilter] = useState<RegionFilter>('all');
-  const [location, setLocation] = useState('');
+  const geography = useRosterGeography(roster, filter, query);
+  const { location, visibleCountries, setLocation } = geography;
   const [choosingStage, setChoosingStage] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const rosterRail = useRef<HTMLDivElement>(null);
@@ -55,32 +54,6 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
     setChoosingStage(next);
   };
   const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
-  const countriesByContinent = useMemo(() => {
-    const grouped = new Map<string, Map<string, { name: string; fighters: PresidentData[] }>>();
-    const list = roster.filter(fighter => matchesFilter(fighter, filter));
-    if (filter === 'current' || filter === 'former') {
-      list.sort((a, b) => (b.termStart ?? 0) - (a.termStart ?? 0));
-    }
-    for (const fighter of list) {
-      const country = fighterCountry(fighter.id);
-      const continent = country?.continent ?? 'Sin región';
-      const code = country?.code ?? 'other';
-      const countries = grouped.get(continent) ?? new Map<string, { name: string; fighters: PresidentData[] }>();
-      const group = countries.get(code) ?? { name: country?.name ?? 'Otros', fighters: [] };
-      group.fighters.push(fighter);
-      countries.set(code, group);
-      grouped.set(continent, countries);
-    }
-    return [...grouped].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([continent, countries]) => ({
-      continent, countries: [...countries].sort(([, a], [, b]) => a.name.localeCompare(b.name, 'es')),
-    }));
-  }, [roster, filter]);
-  const visibleCountries = countriesByContinent.flatMap(({ continent, countries }) =>
-    countries.flatMap(([code, group]) => {
-      if (location && location !== code && location !== continent) return [];
-      const fighters = group.fighters.filter(fighter => matchesSearch(fighter, query));
-      return fighters.length ? [{ code, continent, name: group.name, fighters }] : [];
-    }));
   const p1 = roster[sel[0]] || roster[0];
   const p2 = roster[sel[1]] || roster[0];
   const info = activeSlot === 0 ? p1 : p2;
@@ -192,20 +165,13 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
         <aside className="versus-roster" aria-label="Selección">
           <div className="ob-roster-head">
             <div className="versus-filters ob-filters" aria-label="Categorías">
-              {versusFilters.map(rt => {
+              {rosterCategories.map(rt => {
                 const count = roster.filter(f => matchesFilter(f, rt.id)).length;
                 return <button key={rt.id} type="button" aria-pressed={filter === rt.id} onClick={() => { sound.uiClick(); setFilter(rt.id); setLocation(''); }}>{rt.label} <span className="ob-filter-count">{count}</span></button>;
               })}
             </div>
             <div className="versus-roster-tools">
-              <select aria-label="Filtrar por continente o país" value={location}
-                onChange={event => { sound.uiClick(); setLocation(event.target.value); }}>
-                <option value="">Continente o país</option>
-                {countriesByContinent.map(({ continent, countries }) => <optgroup key={continent} label={continent}>
-                  <option value={continent}>Todo · {continent}</option>
-                  {countries.map(([code, group]) => <option key={code} value={code}>{group.name}</option>)}
-                </optgroup>)}
-              </select>
+              <RosterGeography geography={geography} />
               <RosterDisplay display={display} />
             </div>
           </div>

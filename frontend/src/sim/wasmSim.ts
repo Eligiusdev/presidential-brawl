@@ -11,6 +11,7 @@ export interface WasmConfig {
 
 export interface WasmSim {
   online?: OnlineWasm;
+  onlineCheckpointVersion?: number;
   tagHUDView?(id: number): Uint32Array | null;
   onlineRenderView?(id: number): Float32Array | null;
   create(ids: string[], stage: number, seed: number, config?: WasmConfig, mode?: string): number;
@@ -62,6 +63,7 @@ export function loadWasmSim(): Promise<WasmSim> {
     }
     if (typeof g.pbSimCreate !== 'function') throw new Error('WASM sim not ready');
     return {
+      onlineCheckpointVersion: typeof g.pbOnlineCheckpointVersion === 'number' ? g.pbOnlineCheckpointVersion : undefined,
       create: (ids, stage, seed, config) => g.pbSimCreate(JSON.stringify(ids), stage, seed,
         JSON.stringify(config ?? {}), config?.mode ?? 'versus'),
       setRules: typeof g.pbSimSetRules === 'function' ? (id, difficulty, hazard) => g.pbSimSetRules(id, difficulty, hazard) : undefined,

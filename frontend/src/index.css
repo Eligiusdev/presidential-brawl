@@ -2354,3 +2354,60 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   html[data-mobile] .match-toolbar [data-mobile-pause-action] { display: none; }
   html[data-mobile] .apex-frame-combat .match-fighter-card { max-width: 155px; }
 }
+
+.online-selection-main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; padding-top: 6px; }
+.online-selection .ob-character-card { height: 100%; }
+.online-selection .ob-players-overlay { max-height: calc(100% - 16px); width: clamp(95px, 23%, 230px); }
+.online-selection .ob-hero-fighter.solo { transform: none; }
+.online-selection .ob-hero-fighter img { max-height: 100%; }
+.online-selection .ob-char-info { margin-inline-start: 24%; }
+.online-model-flag { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .36; }
+.online-selection .ob-status { align-self: center; }
+.online-stage-picker { position: absolute; inset: 0; z-index: 10; display: grid; align-content: end; justify-items: center; isolation: isolate; padding: 10px; }
+.online-stage-backdrop { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
+.online-stage-picker .ob-stage-carousel { position: static; width: 100%; margin: 0; }
+.online-stage-picker .ob-stage-slide { height: 54px; }
+.online-stage-picker .ob-stage-slide img { display: none; }
+.online-stage-actions { display: flex; justify-content: space-between; gap: 8px; }
+.online-stage-actions button { min-height: 44px; }
+@media (pointer: coarse) {
+  .online-selection .ob-ready { min-height: 44px; }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .online-selection .ob-info-grid, .online-selection .ob-quote, .online-selection .ob-status { display: none; }
+  .online-selection .ob-topbar { flex-wrap: wrap; }
+  .online-selection .ob-top-actions { justify-content: start; }
+  .online-selection .ob-top-actions button svg { display: none; }
+  .online-selection .ob-room-code { padding: 3px 7px; }
+  .online-selection .ob-hero-fighter img { max-height: min(100%, 22vh); }
+  .online-selection .ob-roster-actions { justify-content: stretch; }
+  .online-selection .ob-roster-actions > button { flex: 1; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .online-selection .ob-topbar { gap: 3px; }
+  .online-selection .ob-top-actions { gap: 4px; }
+  .online-selection .online-name-field > span { display: none; }
+  .online-selection .ob-top-actions button { font-size: .68rem; }
+  .online-selection .versus-roster-rail .ob-tile-art { height: 40px; }
+}
+.online-selection .ob-roster { min-height: 0; }
+.online-selection .ob-preview { overflow: hidden; }
+.online-selection .ob-hero-art { min-height: 0; padding: 4px 8px 0; margin-inline-start: 24%; }
+.online-selection .ob-char-info { padding-block: 4px; }
+.online-selection .ob-roster-actions { flex-wrap: wrap; }
+.online-selection .ob-roster-actions .ob-status { margin-inline-start: auto; }
+.online-selection .online-stage-picker .ob-stage-dots { display: none; }
+@media (orientation: landscape) and (max-height: 510px) {
+  .online-selection .ob-roster-head { display: flex; align-items: center; gap: 4px; }
+  .online-selection .versus-filters { min-width: 0; flex: 1 1 0; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .online-selection .ob-topbar { flex-wrap: nowrap; }
+  .online-selection .online-name-field { padding-inline: 6px; }
+  .online-selection .online-name-field input { width: 62px; }
+  .online-selection .ob-top-actions { flex: none; flex-wrap: nowrap; }
+  .online-selection .ob-top-actions button { padding-inline: 5px; white-space: nowrap; }
+  .online-selection .ob-brand p { display: none; }
+  .online-selection .ob-brand h2 { font-size: .75rem; }
+  .online-selection .ob-char-info .ob-hero-tags, .online-selection .ob-hero-name p { display: none; }
+}

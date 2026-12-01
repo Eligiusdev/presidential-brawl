@@ -19,14 +19,15 @@ import { decodeSnapshotFrame } from '../network/protoAdapter';
 import { worldFromRich } from '../sim/wasmWorld';
 import { OnlineMatchHUD } from './OnlineMatchHUD';
 import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
-import { roomSocketUrl, type OnlineIntent } from '../network/roomClient';
+import { roomInviteUrl, roomSocketUrl, type OnlineIntent } from '../network/roomClient';
 import { getClientId, getPlayerName } from '../network/playerIdentity';
 import type { GameConfig, PlayerAction } from '../types/game';
 import { OnlineLobby } from './OnlineLobby';
 import { TouchControls } from './TouchControls';
 
-const pixiEnabled = new URLSearchParams(window.location.search).get('pixi') === '1';
-const rollbackEnabled = new URLSearchParams(window.location.search).get('rollback') === '1';
+const onlineOptions = new URLSearchParams(window.location.search);
+const pixiSetting = onlineOptions.get('pixi');
+const rollbackSetting = onlineOptions.get('rollback');
 const jumpInputMask = inputMask(new Set(['jump']));
 const keys = new Map<string, PlayerAction>();
 for (const bindings of [DEFAULT_P1_KEYS, DEFAULT_P2_KEYS]) {
@@ -96,7 +97,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const authenticatedSocket = useRef<WebSocket | null>(null);
   const currentSeat = useRef<Seat | null>(null);
   const sequence = useRef(0);
-  const rollbackSupported = useRef(false);
+  const serverCheckpointVersion = useRef<number | undefined>(undefined);
   const rollbackRequestId = useRef(0);
   const rollbackTimeline = useRef<LiveRollback | null>(null);
   const binaryInput = useRef(false);
@@ -182,7 +183,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     if (typeof DecompressionStream !== 'undefined') url.searchParams.set('snapshots', 'gzip1');
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
-    rollbackSupported.current = false;
+    serverCheckpointVersion.current = undefined;
     rollbackTimeline.current?.dispose();
     binaryInput.current = false;
     techniqueSupport.current = false;
@@ -273,7 +274,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         binaryInput.current = data.binaryInput === true;
         techniqueSupport.current = ((data.inputMask ?? 0) & techniqueInputMask) === techniqueInputMask;
         setShowTechniques(techniqueSupport.current);
-        rollbackSupported.current = data.checkpointVersion === 5;
+        serverCheckpointVersion.current = data.checkpointVersion;
         if (data.protocol !== ROOM_PROTOCOL) incompatibleProtocol();
         else send({
           ...request, protocol: ROOM_PROTOCOL, clientId: getClientId(),
@@ -297,7 +298,6 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         setBusy(false);
         setStatus('');
         setCode(data.code);
-        if (roomCodePattern.test(data.code)) window.history.replaceState({}, '', `/room/${data.code}`);
       }
       if (data.type === 'room') {
         setRoom(data);
@@ -466,17 +466,23 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     const stopOnlinePerformance = startOnlinePerformance();
     pendingTouches.current = [];
     const slot = seat.slot;
+    // Larger arenas still use the Canvas camera, which follows the full field.
+    const duel = roomRef.current?.maxPlayers === 2;
+    const pixiEnabled = pixiSetting === '1' || (duel && pixiSetting !== '0');
+    const rollbackEnabled = rollbackSetting === '1' || (duel && rollbackSetting !== '0');
     let stopped = false;
     let pixi: Awaited<ReturnType<typeof createPixiCombat>> | undefined;
     let preparingPixi = false;
     let pixiWarmupFrames = 0;
     let readRenderView: ((id: number) => Float32Array | null) | undefined;
+    let pixiUnavailable = !pixiEnabled;
     const startPixiFrame = () => frame(performance.now());
-    if (rollbackEnabled && rollbackSupported.current) {
+    if ((rollbackEnabled || pixiEnabled) && serverCheckpointVersion.current !== undefined) {
       void import('../sim/wasmSim').then(module => module.loadWasmSim()).then(sim => {
-        if (!stopped && sim.online) {
+        if (!stopped && sim.onlineCheckpointVersion === serverCheckpointVersion.current) {
           readRenderView = sim.onlineRenderView;
-          rollbackTimeline.current = new LiveRollback(sim.online, slot, () => ++rollbackRequestId.current);
+          if (!readRenderView) pixiUnavailable = true;
+          if (rollbackEnabled && sim.online) rollbackTimeline.current = new LiveRollback(sim.online, slot, () => ++rollbackRequestId.current);
         }
       }).catch(() => {});
     }
@@ -505,7 +511,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           if (performanceMetricsEnabled) clearPerformanceSamples();
           scene.app.ticker.add(startPixiFrame);
           scene.app.ticker.start();
-        }).catch(error => console.warn('Pixi combat unavailable', error));
+        }).catch(error => { pixiUnavailable = true; console.warn('Pixi combat unavailable', error); });
       }
       nextPaintAt += Math.max(1, Math.floor((now - nextPaintAt + .3) / paintStep) + 1) * paintStep;
       // Misma resolución interna que el modo local: pixel art escalado por CSS, no alta definición.
@@ -523,7 +529,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       const measuringFrame = pixiWarmupFrames === 0;
       const rollback = rollbackTimeline.current;
       const rollbackStart = performance.now();
-      const predicted = rollback?.update(now, actions(), buffer.latest.frame ?? 0, Boolean(pixi));
+      const predicted = (pixi || pixiUnavailable)
+        ? rollback?.update(now, actions(), buffer.latest.frame ?? 0, Boolean(pixi)) : undefined;
       const predicting = Boolean(predicted) || Boolean(pixi && rollback?.hasRenderView(buffer.latest.frame ?? 0));
       if (rollback) {
         const rollbackCost = performance.now() - rollbackStart;
@@ -594,7 +601,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     sendInput();
     const timer = window.setInterval(() => {
       sendInput();
-      if (!document.hidden) rollbackTimeline.current?.request(performance.now(), message =>
+      if (!document.hidden && (pixi || pixiUnavailable)) rollbackTimeline.current?.request(performance.now(), message =>
         (socket.current?.bufferedAmount ?? Infinity) < 8192 && send(message));
     }, 1000 / 30);
     raf = requestAnimationFrame(frame);
@@ -621,7 +628,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
 
   const reload = () => {
     const roomCode = currentSeat.current?.code || (roomCodePattern.test(code) ? code : null);
-    const url = new URL(roomCode ? `/room/${roomCode}` : '/', location.origin);
+    const url = roomInviteUrl(roomCode ?? undefined);
     url.searchParams.set('refresh', Date.now().toString());
     location.replace(url);
   };
