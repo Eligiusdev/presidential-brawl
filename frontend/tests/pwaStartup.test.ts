@@ -10,6 +10,7 @@ function navigate(network: () => Promise<Response>, cached?: Response) {
   runInNewContext(worker, {
     URL,
     Response,
+    AbortSignal,
     fetch: network,
     caches: { open: async () => ({ match: async () => cached }) },
     self: {
@@ -24,18 +25,25 @@ function navigate(network: () => Promise<Response>, cached?: Response) {
   }));
 }
 
+function gamePage() {
+  return new Response('<meta name="pbrawl-app" content="1"><div id="root"></div>', {
+    headers: { 'Content-Type': 'text/html' },
+  });
+}
+
 test('serves the installed start page from the network when available', async () => {
-  const live = new Response('versión nueva');
-  expect(await navigate(async () => live, new Response('versión guardada'))).toBe(live);
+  const live = gamePage();
+  expect(await navigate(async () => live, gamePage())).toBe(live);
 });
 
 test('uses the saved shell when the server is unavailable or responds with 503', async () => {
   for (const network of [
     async () => { throw new Error('offline'); },
     async () => new Response('unavailable', { status: 503 }),
+    async () => new Response('wiki', { headers: { 'Content-Type': 'text/html' } }),
   ]) {
-    const response = await navigate(network, new Response('versión guardada'));
-    expect(await response.text()).toBe('versión guardada');
+    const response = await navigate(network, gamePage());
+    expect(await response.text()).toContain('pbrawl-app');
   }
 });
 

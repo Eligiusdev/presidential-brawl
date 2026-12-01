@@ -4,6 +4,11 @@ const index = new URL('index.html', scope).href;
 let activeCache;
 let activeKey;
 
+async function isGamePage(response) {
+  if (!response?.ok || !response.headers.get('content-type')?.includes('text/html')) return false;
+  return (await response.clone().text()).includes('<meta name="pbrawl-app" content="1"');
+}
+
 async function shellCache() {
   if (activeCache) return activeCache;
   const version = new URL(self.location.href).searchParams.get('v');
@@ -23,8 +28,18 @@ self.addEventListener('install', event => {
     if (expected && version !== expected) throw new Error('Incomplete game release');
     activeKey = prefix + version;
     const cache = await caches.open(activeKey);
-    await cache.addAll(files.map(file => new Request(new URL(file, scope), { cache: 'reload' })));
+    const request = file => new Request(new URL(file, scope), { cache: 'reload' });
+    const page = await fetch(request('index.html'));
+    if (!await isGamePage(page)) throw new Error('Pages has not published the game entry point');
+    const html = await page.clone().text();
+    if (!files.some(file => file.endsWith('.js') && file.startsWith('assets/') && html.includes(file))) {
+      throw new Error('The game entry point belongs to another release');
+    }
+    await cache.addAll(files.filter(file => file.startsWith('assets/') && /\.(js|css)$/.test(file)).map(request));
+    await cache.put(index, page);
     activeCache = cache;
+    await Promise.allSettled(files.filter(file => file.startsWith('sim/')).map(file =>
+      cache.add(new Request(new URL(file, scope), { cache: 'reload', signal: AbortSignal.timeout(6000) }))));
   })());
 });
 
@@ -48,11 +63,12 @@ self.addEventListener('fetch', event => {
     if (/\.[a-z0-9]+$/i.test(path) && path !== 'index.html') return;
     event.respondWith((async () => {
       try {
-        const response = await fetch(request, { cache: 'no-cache' });
-        if (response.ok || (response.status < 500 && response.status !== 404)) return response;
+        const response = await fetch(request, { cache: 'no-cache', signal: AbortSignal.timeout(3500) });
+        if (await isGamePage(response)) return response;
       } catch { /* Use the saved application shell. */ }
       const cached = await shellCache().then(cache => cache?.match(index)).catch(() => undefined);
-      return cached ?? new Response(
+      if (await isGamePage(cached)) return cached;
+      return new Response(
         '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PBrawl</title><body style="margin:2rem;background:#10131c;color:white;font:1rem system-ui"><h1>PBrawl</h1><p>Conéctate a Internet para descargar el juego.</p><a style="color:#ffdc65" href="">Reintentar</a></body></html>',
         { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
       );

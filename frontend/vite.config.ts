@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
@@ -27,6 +28,22 @@ export default defineConfig(() => {
                 'sim/wasm_exec.js' + wasm, 'sim/sim.wasm' + wasm, ...code],
             }),
           });
+        },
+      },
+      {
+        name: 'compact-fighter-selection-art',
+        apply: 'build',
+        async generateBundle() {
+          const root = path.resolve(import.meta.dirname, 'public/assets/fighters');
+          for (const fighter of fs.readdirSync(root)) {
+            const source = path.join(root, fighter, 'selection-hd.webp');
+            if (!fs.existsSync(source)) continue;
+            const data = await sharp(source)
+              .resize({ width: 400, height: 600, fit: 'inside', withoutEnlargement: true })
+              .webp({ quality: 82 })
+              .toBuffer();
+            this.emitFile({ type: 'asset', fileName: `assets/fighters/${fighter}/selection-compact.webp`, source: data });
+          }
         },
       },
       tailwindcss(),

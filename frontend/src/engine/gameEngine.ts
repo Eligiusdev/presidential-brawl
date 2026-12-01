@@ -529,6 +529,7 @@ export class GameEngine {
   }
 
   startAttractScene() {
+    this.releaseLocalSimulation();
     this.strikes = [];
     this.isReplaying = false;
     this.replayEnded = false;
@@ -641,40 +642,35 @@ export class GameEngine {
       campaignRound,
       matchConfig: { ...this.config.match },
     };
-    this.wasmMatchId = null;
-    this.wasmWorld = null;
-    // El motor Go (WASM) es la fuente de verdad para TODOS los modos locales;
-    // el motor TS queda solo como fallback si WASM no está disponible.
-    if (!this.isReplaying) {
-      void this.ensureWasm().then(() => {
-        if (this.wasmSim && !this.onlineCapacity && !this.isReplaying && this.fighters.length === 2) {
-          try {
-            this.wasmMatchId = this.wasmSim.create(
-              [f1Data.id, f2Data.id], chosenStage, seed,
-              {
-                mode,
-                stocks: this.activeMatchCfg.stocks,
-                knockback: this.activeMatchCfg.knockbackMultiplier,
-                gravity: this.activeMatchCfg.gravityMultiplier,
-                hazard: this.activeMatchCfg.hazardFrequency,
-                items: this.activeMatchCfg.itemSpawnRate,
-                voteGain: this.activeMatchCfg.voteGainMultiplier,
-                startFullVote: this.activeMatchCfg.startFullVote,
-                aiDifficulty: this.fighters[1]?.dif ?? 1,
-                cpuOpponent: mode === 'versus' && vsAI,
-                hitstop: this.config.video.hitstopEnabled,
-                campaignRound,
-              },
-              mode
-            );
-          } catch (e) { console.warn('wasm create failed', e); }
-        }
-      });
+    this.releaseLocalSimulation();
+    // Choose the engine once. A late download must never reset a live round.
+    if (this.wasmSim && !this.isReplaying) {
+      try {
+        this.wasmMatchId = this.wasmSim.create(
+          [f1Data.id, f2Data.id], chosenStage, seed,
+          {
+            mode,
+            stocks: this.activeMatchCfg.stocks,
+            knockback: this.activeMatchCfg.knockbackMultiplier,
+            gravity: this.activeMatchCfg.gravityMultiplier,
+            hazard: this.activeMatchCfg.hazardFrequency,
+            items: this.activeMatchCfg.itemSpawnRate,
+            voteGain: this.activeMatchCfg.voteGainMultiplier,
+            startFullVote: this.activeMatchCfg.startFullVote,
+            aiDifficulty: this.fighters[1]?.dif ?? 1,
+            cpuOpponent: mode === 'versus' && vsAI,
+            hitstop: this.config.video.hitstopEnabled,
+            campaignRound,
+          },
+          mode
+        );
+      } catch (e) { console.warn('wasm create failed', e); }
     }
     sound.resetMusic();
   }
 
   startOnline(fighterIds: string[], stage: number, seed: number) {
+    this.releaseLocalSimulation();
     const capacity = fighterIds.length;
     if (capacity !== 2 && capacity !== 4 && capacity !== 6 && capacity !== 8) throw Error('Capacidad de sala inválida');
     const indexes = fighterIds.map(id => this.roster.findIndex(d => d.id === id));
@@ -734,7 +730,13 @@ export class GameEngine {
     sound.resetMusic();
   }
 
-  private async ensureWasm() {
+  private releaseLocalSimulation() {
+    if (this.wasmMatchId != null) this.wasmSim?.free(this.wasmMatchId);
+    this.wasmMatchId = null;
+    this.wasmWorld = null;
+  }
+
+  async prepareLocalSimulation() {
     if (this.wasmSim) return;
     if (this.wasmReady) return this.wasmReady;
     this.wasmReady = (async () => {
@@ -797,6 +799,7 @@ export class GameEngine {
   }
 
   startReplay(replay: MatchReplayData) {
+    this.releaseLocalSimulation();
     this.onlineCapacity = null;
     this.isReplaying = true;
     this.replayEnded = false;

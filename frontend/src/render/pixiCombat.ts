@@ -49,7 +49,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     const background = new Sprite(await Assets.load<Texture>(stageArtUrl(stage.id, initial.world.stageNightStart ? 'night' : 'day')));
     background.width = WIDTH;
     background.height = HEIGHT;
-    world.addChild(background);
+    viewport.addChildAt(background, 0);
     const art = createArenaAtlas(stage, Number(Boolean(initial.world.stageNightStart)), background.texture);
     arenaAtlas = art;
     const platforms = Array.from({ length: 16 }, (_, slot) => art.platform(slot > 0));
@@ -166,6 +166,16 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     const scene = {
       app,
       sync(state: Float32Array | null, snapshot: MatchSnapshot, tagState: Uint32Array | null = null) {
+        const camera = snapshot.world.camera;
+        if (snapshot.players.length > 2 && camera && Number.isFinite(camera.x) &&
+            Number.isFinite(camera.y) && Number.isFinite(camera.zoom) && camera.zoom > 0) {
+          // Only the entities move with the camera; the backdrop and HUD are fixed.
+          world.scale.set(camera.zoom);
+          world.position.set(WIDTH / 2 - camera.x * camera.zoom, HEIGHT / 2 - camera.y * camera.zoom);
+        } else {
+          world.scale.set(1);
+          world.position.set(0);
+        }
         if (!state) {
           fallback.fill(0);
           for (let index = 0; index < snapshot.players.length; index++) {

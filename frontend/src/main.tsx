@@ -15,7 +15,6 @@ createRoot(document.getElementById('root')!).render(
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const version = import.meta.env.VITE_WASM_VERSION;
   const worker = `${import.meta.env.BASE_URL}sw.js${version ? `?v=${encodeURIComponent(version)}` : ''}`;
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker.register(worker).catch(error => console.warn('PWA installation unavailable', error));
-  }, { once: true });
+  void navigator.serviceWorker.register(worker, { updateViaCache: 'none' })
+    .catch(error => console.warn('PWA installation unavailable', error));
 }

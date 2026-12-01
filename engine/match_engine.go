@@ -242,6 +242,7 @@ func newMatch(ids []string, stage int, seed uint32, capacity int, cfg Config, mo
 		}
 		if cfg.StartFullVote { f.Vote = 100 }
 		if mode == "campaign" && i == 1 {
+			f.CPU = true
 			if cfg.CampaignRound >= 3 { f.Difficulty = 2 }
 			if cfg.CampaignRound == 6 { f.Difficulty = 3; f.Boss = true; f.D.Stats.Weight *= 1.18 }
 		}
@@ -389,23 +390,20 @@ func (m *Match) Step(inputs [][]string) uint32 {
 	m.updateStageHazards()
 
 	parsed := make([]Input, len(m.Fighters))
-	for i := range m.Fighters {
+	for i, fighter := range m.Fighters {
 		var acts []string
-		if m.Mode == "attract" || m.Fighters[i].TrainingDummy || m.Fighters[i].CPU || (m.Tag != nil && m.Tag.Teams[i].CPU) {
-			acts = m.aiInput(m.Fighters[i])
-		} else if m.Capacity > 2 || m.Mode == "campaign" || m.Mode == "versus" {
-			if i < len(inputs) { acts = inputs[i] }
-			if len(acts) == 0 && m.Mode != "versus" { acts = m.aiInput(m.Fighters[i]) }
-		} else if i < len(inputs) {
+		switch {
+		case fighter.TrainingDummy:
+			// A training dummy stays neutral even when input is present.
+		case m.Mode == "attract" || fighter.CPU || (m.Tag != nil && m.Tag.Teams[i].CPU):
+			acts = m.aiInput(fighter)
+		case i < len(inputs):
 			acts = inputs[i]
 		}
 		parsed[i] = parseInput(acts)
 	}
 
 	for i, f := range m.Fighters {
-		if m.Mode == "versus" && i == 0 && m.Capacity == 2 && len(parsed) > 1 && parsed[1].Light {
-			// dos jugadores locales: el segundo input también se aplica en updateFighter
-		}
 		if m.Telegraph != nil && m.Telegraph.F == i { f.Inv = int(math.Max(float64(f.Inv), 15)) }
 		if m.Tag != nil { m.updateTagTeam(f, parsed[i]) }
 		m.updateFighter(f, parsed[i])
