@@ -2139,3 +2139,164 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   .victory-title svg { display: none; }
   .victory-overlay { padding-block: .5rem; }
 }
+
+/* Local versus selection */
+.versus-select { isolation: isolate; }
+.versus-select .ob-topbar { flex: none; background: #0b1424d9; }
+.versus-character-step {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding-top: 8px;
+}
+.versus-lineup {
+  position: relative;
+  min-height: 0;
+  border: 1px solid #34496a;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 24% 48%, #344960, transparent 52%),
+    radial-gradient(ellipse at 77% 48%, #423654, transparent 53%), #0b1325;
+}
+.versus-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; }
+.versus-model {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 6px clamp(24px, 5vh, 44px);
+}
+.versus-model[aria-pressed="true"] { box-shadow: inset 0 -3px #ffcc33; background: #ffc6530a; }
+.versus-model-art { width: 100%; min-height: 0; display: grid; place-items: end center; }
+.versus-model-art > img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: 440px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 8px 12px #000b);
+}
+.versus-model-mirror { transform: scaleX(-1); }
+.versus-model-info { display: grid; justify-items: center; gap: 2px; width: 100%; text-align: center; }
+.versus-model-info small { color: #ffdf83; font-weight: 800; text-transform: uppercase; }
+.versus-model-info strong { font-size: clamp(.94rem, 3.4vw, 2rem); line-height: 1.05; }
+.versus-model-info > span { color: #c3d2e8; font-size: .75rem; }
+.versus-profile { position: absolute; inset: auto 8px 7px; border-radius: 7px; }
+.versus-profile summary { width: fit-content; padding: 3px 8px; cursor: pointer; background: #101b2e; border-radius: 6px; font-size: .75rem; }
+.versus-profile[open] { max-height: 95%; overflow: auto; background: #101b2e; box-shadow: 0 3px 12px #000b; }
+.versus-roster { min-width: 0; border: 1px solid #31486f; border-radius: 12px; background: #0e172a; overflow: hidden; }
+.versus-roster .ob-roster-head { display: grid; gap: 4px; }
+.versus-filters button { min-height: 38px; padding-inline: 14px; font-size: .85rem; }
+.versus-roster-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(80px, 9vw, 132px);
+  gap: 8px;
+  overflow: auto hidden;
+  padding: 6px 9px 9px;
+  scrollbar-width: thin;
+  scrollbar-color: #61799e #10182a;
+  overscroll-behavior-inline: contain;
+}
+.versus-roster-rail .ob-tile { min-width: 0; }
+.versus-roster-rail .ob-tile-art { aspect-ratio: auto; height: clamp(52px, 11vh, 115px); }
+.versus-roster-rail .ob-tile-name { font-size: .72rem; }
+.versus-roster .ob-roster-actions { display: flex; flex-direction: row; justify-content: space-between; align-items: stretch; }
+.versus-roster .ob-roster-actions > div { flex: 1; max-width: 320px; }
+.versus-confirm { display: inline-flex; gap: 7px; align-items: center; justify-content: center; padding-inline: 16px; font-size: .87rem; letter-spacing: .025em; }
+.versus-stage-backdrop { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
+.versus-select:has(.versus-stage-backdrop) { background: #10182a; }
+.versus-stage { flex: 1; min-height: 0; display: grid; align-content: end; justify-items: center; }
+.versus-stage-controls { width: min(100%, 800px); display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: #091322e8; }
+.versus-stage-choice { display: grid; grid-template-columns: auto 1fr auto; align-items: center; text-align: center; }
+.versus-stage-choice .ob-stage-nav { width: 42px; height: 42px; }
+.versus-stage-choice h3 { font-size: clamp(1rem, 4vw, 2rem); font-weight: 800; }
+.versus-stage-choice p { color: #c3d2e8; font-size: .8rem; }
+.versus-stage-list { display: flex; overflow: auto hidden; gap: 6px; padding: 3px; }
+.versus-stage-list button { flex: none; padding: 6px 10px; border: 1px solid #3a5074; border-radius: 7px; font-size: .75rem; }
+.versus-stage-list button[aria-pressed="true"] { background: #ffdc65; color: #091322; font-weight: 800; }
+.versus-select :is(button, summary):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+@media (max-width: 560px) {
+  .versus-select .ob-top-actions { gap: 4px; }
+  .versus-select .ob-top-actions button { font-size: .68rem; }
+  .versus-model-info > span { display: none; }
+  .versus-confirm { padding-inline: 7px; }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .versus-select .ob-topbar { padding-block: 2px 5px; }
+  .versus-character-step { gap: 4px; padding-top: 4px; }
+  .versus-roster .ob-roster-head { display: flex; align-items: center; padding: 3px 5px; }
+  .versus-roster .versus-filters { flex: 1 1 0; min-width: 0; }
+  .versus-roster .roster-search { flex: 0 0 clamp(115px, 24%, 220px); width: auto; min-width: 0; margin: 0; }
+  .versus-filters button { min-height: 32px; padding-inline: 9px; font-size: .72rem; }
+  .versus-roster-rail { grid-auto-columns: 75px; padding-block: 4px; }
+  .versus-roster .ob-roster-actions { padding: 4px; }
+  .versus-model { padding-block: 2px 7px; }
+  .versus-model-info { display: flex; justify-content: center; align-items: baseline; gap: 6px; }
+  .versus-model-info strong { font-size: clamp(.85rem, 2vw, 1.1rem); }
+  .versus-profile { inset: 5px auto auto 5px; }
+  .versus-profile[open] { inset-inline-end: 5px; }
+  .versus-model-info > span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .versus-model-art > img { animation: versus-idle 3.4s ease-in-out infinite alternate; }
+  .versus-model-art > .versus-model-mirror { animation-delay: -.9s; }
+}
+@keyframes versus-idle {
+  from { translate: 0 0; }
+  to { translate: 0 -3px; }
+}
+
+@media (pointer: coarse) {
+  .versus-select .ob-top-actions button,
+  .versus-roster .ob-roster-actions button,
+  .versus-stage-choice .ob-stage-nav,
+  .versus-stage-list button,
+  .versus-stage-controls .versus-confirm {
+    min-height: 44px;
+  }
+  .versus-roster .versus-filters button { min-height: 44px; }
+  .versus-roster-rail, .versus-stage-list { scroll-snap-type: x proximity; }
+  .versus-roster-rail > button, .versus-stage-list > button { scroll-snap-align: start; }
+}
+@media (pointer: coarse) and (max-width: 400px) {
+  .versus-roster .versus-filters button { padding-inline: 8px; font-size: .75rem; }
+  .versus-select .ob-top-actions button { padding-inline: 5px; }
+  .versus-select .ob-top-actions button svg { display: none; }
+  .versus-roster .ob-roster-actions > div { gap: 4px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 360px) {
+  .versus-select { padding-block: 0; }
+  .versus-select .ob-topbar { padding-block: 0 2px; }
+  .versus-roster-rail .ob-tile-art { height: 43px; }
+  .versus-stage-controls { gap: 4px; padding-block: 5px; }
+  .versus-roster .ob-roster-actions { padding-block: 2px; }
+  .versus-select .ob-topbar, .versus-select .ob-top-actions { flex-wrap: nowrap; }
+  .versus-select .ob-top-actions { flex: none; gap: 4px; }
+  .versus-select .ob-top-actions button { padding-inline: 6px; font-size: .68rem; white-space: nowrap; }
+  .versus-select .ob-top-actions button svg { display: none; }
+  .versus-select .ob-brand { gap: 5px; }
+  .versus-select .ob-brand h2 { font-size: .8rem; }
+  .versus-select .ob-brand p { font-size: .65rem; }
+  .versus-roster .ob-roster-head { padding-block: 0; }
+  .versus-roster .versus-filters { padding-block: 0; }
+  .versus-roster-rail .ob-tile { padding: 3px; }
+}
+
+@media (pointer: coarse) and (max-width: 400px) {
+  .versus-roster .versus-filters { gap: 4px; }
+  .versus-roster .versus-filters button:nth-child(-n+3) {
+    padding-inline: 4px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .versus-roster .versus-filters button:nth-child(1) { flex-basis: 18%; }
+  .versus-roster .versus-filters button:nth-child(2) { flex-basis: 40%; }
+  .versus-roster .versus-filters button:nth-child(3) { flex-basis: 34%; }
+  .versus-roster .versus-filters button:nth-child(-n+3) .ob-filter-count { display: none; }
+}
