@@ -1696,16 +1696,19 @@ export class GameEngine {
       state.box = ultimateBox(ultimate, state.point);
     }
 
-    if (dash && f.stun <= 0) {
+    if (dash && f.stun <= 0 && !this.winner) {
       const travel = profile.travel === 'cavalry' ? 24 : profile.flags.includes('speed') ? 23 : 17;
       const x = clamp(state.point.x, this.main.x + f.w / 2, this.main.x + this.main.w - f.w / 2);
-      const y = Math.min(state.point.y, this.main.y - f.h / 2);
       f.x += clamp(x - f.cx, -travel, travel);
-      f.y += clamp(y - (f.y + f.h / 2), -travel, travel);
-      f.on = f.y + f.h >= this.main.y;
-      f.pl = null;
       f.vx = 0;
-      f.vy = 0;
+      // Aquiles conserva la gravedad durante la embestida de su lanza.
+      if (f.d.id !== 'aquiles') {
+        const y = Math.min(state.point.y, this.main.y - f.h / 2);
+        f.y += clamp(y - (f.y + f.h / 2), -travel, travel);
+        f.on = f.y + f.h >= this.main.y;
+        f.pl = null;
+        f.vy = 0;
+      }
       state.point = { x: f.cx, y: f.y + f.h / 2 };
       state.box = ultimateBox(ultimate, state.point);
     }

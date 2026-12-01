@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Trophy } from 'lucide-react';
+import { VictoryShowcase } from '../components/VictoryShowcase';
 import { TouchControls } from '../components/TouchControls';
 import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS } from '../config/defaultConfig';
 import { PRESIDENTS_DATA } from '../data/presidents';
@@ -54,6 +56,8 @@ export function TagDuelPage() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [winner, setWinner] = useState<number | null>(null);
+  const [winnerId, setWinnerId] = useState<string>();
+  const winnerFighter = PRESIDENTS_DATA.find(item => item.id === winnerId);
   const arena = useRef<HTMLDivElement>(null);
   const touch = useRef(new Set<Action>());
   const touchDevice = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
@@ -153,6 +157,7 @@ export function TagDuelPage() {
           scene.sync(readScene(id), state, readTeam(id));
           scene.app.render();
           if (state.winnerPi === 0 || state.winnerPi === 1) {
+            setWinnerId(state.players.find(player => player.slot === state.winnerPi)?.fighterId);
             setWinner(state.winnerPi);
             return;
           }
@@ -215,9 +220,11 @@ export function TagDuelPage() {
     </dialog>
     {!ready && !error && <p role="status" className="tag-duel-message">Preparando los luchadores…</p>}
     {error && <p role="alert" className="tag-duel-message">{error}</p>}
-    {winner !== null && <div data-tag-finished className="tag-duel-message">
-      <h2>Ganó el equipo {winner + 1}</h2>
-      <button type="button" className="console-btn" onClick={start}>Revancha</button>
+    {winner !== null && <div data-tag-finished className="tag-duel-message victory-overlay w-[min(92%,26rem)] rounded-xl">
+      <div className="victory-title"><Trophy aria-hidden="true" />¡Victoria!</div>
+      <h2 className="font-bold">Equipo {winner + 1}{winnerFighter && ` · ${winnerFighter.name}`}</h2>
+      {winnerFighter && <VictoryShowcase fighter={winnerFighter} />}
+      <button type="button" className="victory-button victory-button--rematch mt-2 px-6" onClick={start}>Revancha</button>
     </div>}
     {ready && !paused && winner === null && touchDevice && <>
       <TouchControls onAction={touchAction} techniques hasGun={false} />

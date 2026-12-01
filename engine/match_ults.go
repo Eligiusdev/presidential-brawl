@@ -331,15 +331,21 @@ func (m *Match) advanceSpecialized(u *UltEffect, f, o *Fighter) {
 		s.Box = ultimateBox(u_, s.Point)
 	}
 	dash := u_.Spec.Primitive == "dashStrike"
-	if dash && f.Stun <= 0 {
+	// An active cinematic strike must not lift a winner out of their landing pose.
+	if dash && f.Stun <= 0 && m.WinnerPi == nil {
 		travel := 17.0
 		if prof.Travel == "cavalry" { travel = 24 } else if hasFlag(u, "speed") { travel = 23 }
 		x := clamp(s.Point.X, m.Main.X+f.W/2, m.Main.X+m.Main.W-f.W/2)
-		y := math.Min(s.Point.Y, m.Main.Y-f.H/2)
 		f.X += clamp(x-f.CX(), -travel, travel)
-		f.Y += clamp(y-f.CY(), -travel, travel)
-		f.On = f.Y+f.H >= m.Main.Y
-		f.Pl, f.VX, f.VY = nil, 0, 0
+		f.VX = 0
+		// Aquiles' spear drives him horizontally. Let the fighter step resolve
+		// vertical velocity and landing instead of pinning him to the VFX path.
+		if f.ID != "aquiles" {
+			y := math.Min(s.Point.Y, m.Main.Y-f.H/2)
+			f.Y += clamp(y-f.CY(), -travel, travel)
+			f.On = f.Y+f.H >= m.Main.Y
+			f.Pl, f.VY = nil, 0
+		}
 		s.Point = Point{X: f.CX(), Y: f.CY()}
 		s.Box = ultimateBox(u_, s.Point)
 	}

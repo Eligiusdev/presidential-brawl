@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import type { PresidentData } from '../types/game';
 import { victoryTheme } from '../data/victoryThemes';
 import { fighterAsset, fighterArtPath, paintSprite, preloadFighter } from '../engine/fighterSprites';
-import { PortraitCanvas } from './PortraitCanvas';
 
 const customCelebrations = new Set(['bolivar', 'lincoln', 'gengis']);
 
@@ -34,13 +33,38 @@ export function VictoryShowcase({ fighter }: { fighter: PresidentData }) {
     function draw(now: number) {
       if (!ctx || disposed) return;
       const tick = reduced ? 54 : Math.min(150, (now - start) * .06);
-      ctx.clearRect(0, 0, 360, 132);
+      ctx.clearRect(0, 0, 420, 168);
+      const halo = ctx.createRadialGradient(210, 111, 8, 210, 111, 104);
+      halo.addColorStop(0, '#ffd064b0');
+      halo.addColorStop(1, '#ffd06400');
+      ctx.fillStyle = halo;
+      ctx.fillRect(106, 7, 208, 161);
+
+      for (let burst = 0; burst < 4; burst++) {
+        const x = [48, 99, 365, 320][burst];
+        const y = [61, 35, 56, 85][burst];
+        const age = Math.min(1, Math.max(.18, (tick + burst * 12) / 80));
+        for (let ray = 0; ray < 20; ray++) {
+          const angle = ray * Math.PI / 10;
+          const length = (22 + ray % 5 * 3) * age;
+          const dx = Math.cos(angle), dy = Math.sin(angle);
+          ctx.globalAlpha = (1 - age * .55) * (.5 + (ray % 3) * .2);
+          ctx.strokeStyle = ray % 3 === 0 ? colors[burst % colors.length] : '#ffe7a5';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x + dx * length * .55, y + dy * length * .55);
+          ctx.lineTo(x + dx * length, y + dy * length);
+          ctx.stroke();
+        }
+      }
+      ctx.save();
+      ctx.translate(30, 30);
       for (let i = 0; i < 6; i++) {
         const offset = Math.floor(i / 2) * 13;
         const side = i % 2 ? -1 : 1;
-        ctx.strokeStyle = colors[i % colors.length];
+        ctx.strokeStyle = i < 2 ? '#ffe29a' : colors[i % colors.length];
         ctx.globalAlpha = .72;
-        ctx.lineWidth = motif === 'wind' || motif === 'waves' ? 3 : 2;
+        ctx.lineWidth = i < 2 ? 4 : 2;
         ctx.beginPath();
         ctx.moveTo(180 + side * 36, 113 - offset);
         ctx.quadraticCurveTo(180 + side * 68, 62 - offset, 180 + side * (125 + offset), 78 - offset);
@@ -71,18 +95,19 @@ export function VictoryShowcase({ fighter }: { fighter: PresidentData }) {
         }
       }
 
+      ctx.restore();
       ctx.globalAlpha = 1;
       ctx.save();
-      ctx.translate(180, 119);
+      ctx.translate(210, 155);
       if (celebration) {
         const width = celebration.naturalWidth / 3;
         const pose = tick < 10 ? 0 : tick < 23 ? 1 : 2;
-        const scale = .68;
+        const scale = .82;
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(celebration, pose * width, 0, width, celebration.naturalHeight,
           -width * scale / 2, -176 * scale, width * scale, celebration.naturalHeight * scale);
       } else {
-        paintSprite(ctx, fighter, 'victory', tick, 1, 1.42);
+        paintSprite(ctx, fighter, 'victory', tick + 10, 1, 1.74);
       }
       ctx.restore();
       if (!reduced && tick < 150) frame = requestAnimationFrame(draw);
@@ -98,6 +123,6 @@ export function VictoryShowcase({ fighter }: { fighter: PresidentData }) {
     return () => { disposed = true; cancelAnimationFrame(frame); };
   }, [fighter]);
 
-  return <canvas ref={ref} width={360} height={132} className="victory-showcase"
-    aria-label={`Celebración de ${fighter.name}`} />;
+  return <canvas ref={ref} width={420} height={168} className="victory-showcase"
+    role="img" aria-label={`Celebración de ${fighter.name}`} />;
 }

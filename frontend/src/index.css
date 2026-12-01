@@ -2088,3 +2088,54 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   .tag-duel-playing .tag-duel-arena { bottom: 140px; }
   .tag-duel-exit { bottom: 140px; }
 }
+
+.victory-overlay {
+  background: radial-gradient(ellipse at 50% 32%, #132947a8, #060a16f5 76%);
+}
+.victory-panel { margin: auto; }
+.victory-title {
+  display: grid;
+  justify-items: center;
+  margin-bottom: .35rem;
+  color: #ffe080;
+  font: 900 clamp(1.7rem, 7vw, 3.5rem)/1 var(--font-display, sans-serif);
+  text-transform: uppercase;
+  text-shadow: 0 3px #754518, 0 0 24px #f5bd5080;
+}
+.victory-title svg { width: .85em; height: .85em; }
+.victory-stats {
+  border: 1px solid #9dc4e1;
+  background: linear-gradient(#20314deb, #0b172eeb);
+  box-shadow: inset 0 0 10px #8eccff45, 0 0 16px #81c7ff38;
+}
+.victory-replay {
+  border: 1px solid #9959c6;
+  background: #191228ec;
+  box-shadow: inset 0 0 14px #ac52df37;
+}
+.victory-button {
+  min-height: 42px;
+  border: 1px solid #83bae9;
+  border-radius: .55rem;
+  background: linear-gradient(#233652, #101730 62%, #211846);
+  color: #e4f0ff;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px #80b7ed30, 0 3px #080d19;
+}
+.victory-button--replay {
+  border-color: #df93ff;
+  background: linear-gradient(#8235aa, #3c185b 60%, #762798);
+}
+.victory-button--rematch {
+  border-color: #fff087;
+  color: #2c1707;
+  background: linear-gradient(#fff3a4, #d68c25 52%, #ffe073);
+  box-shadow: inset 0 0 0 2px #fff09a, 0 3px #72471e;
+}
+.victory-button:hover { filter: brightness(1.16); }
+.victory-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .victory-title { font-size: 1.55rem; }
+  .victory-title svg { display: none; }
+  .victory-overlay { padding-block: .5rem; }
+}

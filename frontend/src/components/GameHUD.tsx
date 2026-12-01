@@ -8,7 +8,7 @@ import type { MatchSnapshot, RoomState } from "../network/matchState";
 import { ultimateText } from '../engine/presidentUltimates';
 import { TouchControls } from './TouchControls';
 import {movesFor} from '../combat/roster.js';
-import { ChevronLeft, ChevronRight, Code2, Download, Film, Landmark, Pause, Play, RotateCcw, Settings, Sliders, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Code2, Download, Film, Landmark, Pause, Play, RotateCcw, Settings, Sliders, Volume2, VolumeX, X, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { sound } from '../audio/soundEngine';
 import { STAGES_DATA } from '../data/stages';
@@ -726,14 +726,15 @@ export function GameHUD({
 
       {/* Versus Game Over */}
       {screen === 'GAME_OVER' && summary && (
-        <div data-gamepad-overlay className="apex-overlay absolute inset-0 z-30 flex items-center justify-center bg-[#070a12]/90 p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-xl border border-[#2a344d] bg-[#111726] p-6 text-center">
+        <div data-gamepad-overlay className="apex-overlay absolute inset-0 z-30 flex items-center justify-center victory-overlay p-4 overflow-y-auto">
+          <div className="victory-panel w-full max-w-lg text-center">
+            <div className="victory-title"><Trophy aria-hidden="true" />¡Victoria!</div>
             <div className="text-xs font-bold uppercase tracking-widest text-[#ffcc33]">Presidente Electo</div>
             <h2 className="mt-1 font-display text-3xl font-bold uppercase text-white">{summary.winnerName}</h2>
 
             <VictoryShowcase fighter={roster.find(p => p.id === summary.winnerId) ?? roster[0]} />
 
-            <div className="grid grid-cols-2 gap-2 rounded-lg border border-[#222b42] bg-[#0c101c] p-3 text-xs sm:grid-cols-4">
+            <div className="victory-stats grid grid-cols-2 gap-2 rounded-lg p-3 text-xs sm:grid-cols-4">
               <div>
                 <div className="text-[#94a3b8]">Duración</div>
                 <div className="font-mono-num font-bold text-white">{summary.durationSec}s</div>
@@ -754,7 +755,7 @@ export function GameHUD({
 
             {/* Replay + JSON Sequence Controls */}
             {lastReplay && (
-              <div className="mt-4 space-y-2 rounded-lg border border-[#272f4a] bg-[#0e1322] p-3 text-left">
+              <div className="victory-replay mt-3 space-y-2 rounded-lg p-3 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-[#e9d5ff]">Repetición Guardada (JSON)</div>
@@ -768,7 +769,7 @@ export function GameHUD({
                         sound.uiConfirm();
                         onWatchLastReplay('GAME_OVER');
                       }}
-                      className="flex items-center gap-1.5 rounded-md border border-[#a855f7]/60 bg-[#24163b] px-3 py-1.5 text-xs font-bold text-white hover:border-[#c084fc]"
+                      className="victory-button victory-button--replay flex items-center gap-1.5 px-3 text-xs"
                     >
                       <Film className="h-3.5 w-3.5 text-[#c084fc]" />
                       Ver Repetición
@@ -779,7 +780,7 @@ export function GameHUD({
                         onDownloadReplayJson();
                       }}
                       title="Descargar archivo JSON"
-                      className="flex items-center gap-1 rounded-md border border-[#2f3b57] bg-[#161e31] px-2.5 py-1.5 text-xs font-semibold text-[#7dd3fc] hover:border-[#38bdf8] hover:text-white"
+                      className="victory-button flex items-center gap-1 px-2.5 text-xs"
                     >
                       <Download className="h-3.5 w-3.5" />
                       JSON
@@ -789,8 +790,10 @@ export function GameHUD({
                         sound.uiClick();
                         setShowJsonPreview((v) => !v);
                       }}
+                      aria-label="Ver secuencia JSON"
+                      aria-expanded={showJsonPreview}
                       title="Ver secuencia JSON"
-                      className="flex items-center gap-1 rounded-md border border-[#2f3b57] bg-[#161e31] px-2.5 py-1.5 text-xs font-semibold text-[#cbd5e1] hover:border-[#ffcc33] hover:text-white"
+                      className="victory-button flex items-center gap-1 px-2.5 text-xs"
                     >
                       <Code2 className="h-3.5 w-3.5" />
                     </button>
@@ -809,13 +812,13 @@ export function GameHUD({
               <button
                 data-gamepad-back
                 onClick={onExitToSelect}
-                className="flex-1 rounded-lg border border-[#2f3b57] bg-[#161e31] py-2.5 text-xs font-bold text-[#cbd5e1] hover:text-white"
+                className="victory-button flex-1 px-2 text-sm"
               >
                 Cambiar Luchadores
               </button>
               <button
                 onClick={onRematch}
-                className="flex-1 rounded-lg bg-[#ffcc33] py-2.5 font-display text-sm font-bold text-[#0b0e17] hover:bg-[#ffd95e]"
+                className="victory-button victory-button--rematch flex-1 px-2 font-display text-sm"
               >
                 Revancha
               </button>
