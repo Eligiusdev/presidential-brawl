@@ -2452,7 +2452,7 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
 
 /* Keep menu illustrations within the resolution of the original artwork. */
 .versus-model-art > img.selection-artwork,
-.online-selection .ob-hero-fighter > img.selection-artwork {
+.ob-hero-fighter > img.selection-artwork {
   max-width: min(100%, 440px, var(--selection-art-width, 144px));
   max-height: min(100%, var(--selection-art-height, 212px));
   image-rendering: auto;

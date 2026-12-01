@@ -10,7 +10,7 @@ import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
 import { sound } from '../audio/soundEngine';
 import { stageArtUrl } from '../engine/stageAtmosphere';
-import { fighterArtPath } from '../engine/fighterSprites';
+import { fighterSelectionPath } from '../engine/fighterSprites';
 import { movesFor } from '../combat/roster.js';
 import { ultimateText } from '../engine/presidentUltimates';
 import type { RoomState } from '../network/matchState';
@@ -51,7 +51,7 @@ export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig 
   const info = roster.find(f => f.id === self?.fighterId) || filteredRoster[0] || roster[0];
   const opponent = room.maxPlayers === 2 ? roster.find(fighter =>
     fighter.id === room.players[slot === 0 ? 1 : 0]?.fighterId) : undefined;
-  const infoArt = fighterArtPath(info);
+  const infoArt = fighterSelectionPath(info);
   const country = fighterCountry(info.id);
   const moves = useMemo(() => movesFor(info), [info]);
   const ultimate = ultimateText(info);
@@ -194,7 +194,7 @@ export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig 
           </div>
           <div className="ob-hero-art">
             <div className="ob-hero-fighter me solo">
-              {infoArt ? <SelectionArtwork key={infoArt} fighterId={info.id} path={infoArt} /> : <FighterPreview president={info} selected large />}
+              {infoArt ? <SelectionArtwork key={infoArt} path={infoArt} /> : <FighterPreview president={info} selected large />}
             </div>
           </div>
           <div className="ob-char-info">

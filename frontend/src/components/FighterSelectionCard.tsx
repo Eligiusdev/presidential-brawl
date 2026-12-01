@@ -1,4 +1,4 @@
-import { fighterArtPath, fighterAsset } from '../engine/fighterSprites';
+import { fighterSelectionPath, fighterAsset } from '../engine/fighterSprites';
 import type { PresidentData } from '../types/game';
 import { FighterName } from './FighterName';
 
@@ -11,7 +11,7 @@ const assistDescriptions: Record<string, string> = {
 export function FighterSelectionCard({ fighter, label, selected, onSelect }: {
   fighter: PresidentData; label: string; selected?: boolean; onSelect?: () => void;
 }) {
-  const path = fighterArtPath(fighter);
+  const path = fighterSelectionPath(fighter);
   const content = <>
     <span className="block text-xs font-semibold text-sky-200">{label}</span>
     <span className="grid h-28 place-items-center sm:h-36">

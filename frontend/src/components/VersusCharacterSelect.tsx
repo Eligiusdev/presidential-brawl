@@ -1,7 +1,7 @@
 import { SelectionArtwork } from './SelectionArtwork';
 import { rosterCategories, RosterGeography, useRosterGeography } from './RosterGeography';
 import { fighterCountry, historicalCountryReference } from '../data/fighterCountries';
-import { fighterArtPath } from '../engine/fighterSprites';
+import { fighterSelectionPath } from '../engine/fighterSprites';
 import { FighterName } from './FighterName';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bot, ChevronLeft, ChevronRight, Settings, Sliders, Swords, Users } from 'lucide-react';
@@ -231,7 +231,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
 export function VersusModel({ fighter, label, selected, facingLeft, onSelect }: {
   fighter: PresidentData; label: string; selected: boolean; facingLeft?: boolean; onSelect?: () => void;
 }) {
-  const path = fighterArtPath(fighter);
+  const path = fighterSelectionPath(fighter);
   const country = fighterCountry(fighter.id);
   const Tag = onSelect ? 'button' : 'div';
   return <Tag type={onSelect ? 'button' : undefined} className="versus-model" aria-pressed={onSelect ? selected : undefined} data-gamepad-initial={onSelect && selected || undefined}
@@ -240,7 +240,7 @@ export function VersusModel({ fighter, label, selected, facingLeft, onSelect }: 
       <img src={country.asset} alt="" draggable={false} />
     </span>}
     <span className="versus-model-art">
-      {path ? <SelectionArtwork key={path} fighterId={fighter.id} path={path} facingLeft={facingLeft} /> : <FighterPreview president={fighter} selected large facingLeft={facingLeft} />}
+      {path ? <SelectionArtwork key={path} path={path} facingLeft={facingLeft} /> : <FighterPreview president={fighter} selected large facingLeft={facingLeft} />}
     </span>
     <span className="versus-model-info">
       <small>{label}</small>

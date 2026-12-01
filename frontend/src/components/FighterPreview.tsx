@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderCharacterPreview } from '../engine/pixelRenderer';
-import { fighterAsset, fighterArtPath, paintSprite } from '../engine/fighterSprites';
+import { fighterAsset, fighterArtPath, fighterSelectionPath, paintSprite } from '../engine/fighterSprites';
 import type { PresidentData } from '../types/game';
 
 type Props = { president: PresidentData; selected: boolean; large?: boolean; facingLeft?: boolean };
@@ -71,9 +71,10 @@ function PreviewArt({ president, selected, large = false, facingLeft = false }: 
     return () => cancelAnimationFrame(raf);
   }, [path, president, selected, large, facingLeft]);
 
-  if (path && !large) {
+  const thumbnailPath = fighterSelectionPath(president);
+  if (thumbnailPath && !large) {
     return <img loading="lazy" decoding="async" width={112} height={112}
-      src={fighterAsset(path, 'thumb.webp')} alt={president.name}
+      src={fighterAsset(thumbnailPath, 'thumb.webp')} alt={president.name}
       className={`block object-contain ${size}`} />;
   }
 

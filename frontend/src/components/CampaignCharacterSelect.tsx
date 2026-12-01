@@ -1,3 +1,5 @@
+import { SelectionArtwork } from './SelectionArtwork';
+import { fighterSelectionPath } from '../engine/fighterSprites';
 import { FighterName } from './FighterName';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Crown, Settings, Sliders, Swords } from 'lucide-react';
@@ -44,6 +46,7 @@ export function CampaignCharacterSelect({ roster, selected, onSelect, onStart, o
     { name: 'Salto', val: (info.stats.jumpForce / 14.5) * 100, color: '#4ade80' },
     { name: 'Potencia', val: (info.stats.power / 1.3) * 100, color: '#f43f5e' },
   ]), [info]);
+  const selectionArt = fighterSelectionPath(info);
   const moveRows = useMemo(() => moves
     ? [['Ligero', moves.neutralAttack().name], ['Especial', moves.specialNeutral().name], ['↑ Esp.', moves.specialUp().name], ['↓ Esp.', moves.specialDown().name]] as const
     : [['Signature', info.sigName]] as const, [moves, info]);
@@ -74,7 +77,7 @@ export function CampaignCharacterSelect({ roster, selected, onSelect, onStart, o
             </div>
             <div className="ob-hero-art" style={{ paddingTop: 24 }}>
               <div className="ob-hero-fighter me solo">
-                <FighterPreview president={info} selected large />
+                {selectionArt ? <SelectionArtwork key={selectionArt} path={selectionArt} /> : <FighterPreview president={info} selected large />}
               </div>
             </div>
             <div className="ob-char-info" style={{ background: 'linear-gradient(180deg,rgba(8,13,24,.62) 0%,rgba(8,13,24,.88) 24%,rgba(8,13,24,.95) 100%)' }}>
