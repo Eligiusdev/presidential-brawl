@@ -45,3 +45,10 @@ export function subscribeRoomList(onRooms: (rooms: RoomSummary[]) => void, onErr
   source.onerror = () => onError?.();
   return () => source.close();
 }
+
+// Use the Pages entry point so a fresh browser can open an invitation.
+export function roomInviteUrl(code?: string) {
+  const url = new URL(import.meta.env.BASE_URL, location.origin);
+  if (code) url.searchParams.set('room', code);
+  return url;
+}

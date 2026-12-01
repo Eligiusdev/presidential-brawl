@@ -117,4 +117,31 @@ describe('server-frontend room communication', () => {
     expect(attacking.players[1].atk.spec.ph[0].a).toHaveLength(2);
     expect(attacking.players[1].atk.spec.ph[0].hb).toBeDefined();
   });
+
+  it.each([4, 8])('starts a room with %i players and confirms movement to every client', async capacity => {
+    const creator = await connect({ type: 'create', maxPlayers: capacity, public: false });
+    const seat = await creator.next(message => message.type === 'seat');
+    const guests = await Promise.all(Array.from({ length: capacity - 1 }, () =>
+      connect({ type: 'join', code: seat.code })));
+    const clients = [creator, ...guests];
+    const seats = [seat, ...await Promise.all(guests.map(guest =>
+      guest.next(message => message.type === 'seat')))];
+    expect(new Set(seats.map(player => player.slot)).size).toBe(capacity);
+
+    for (const client of clients) {
+      client.send({ type: 'select', fighterId: 'bolivar' });
+      client.send({ type: 'ready', ready: true });
+    }
+    await creator.next(message => message.type === 'room' && message.players.every((player: any) => player?.ready));
+    creator.send({ type: 'start' });
+    const snapshots = await Promise.all(clients.map(client => client.next(message => message.type === 'snapshot')));
+    expect(snapshots.every(snapshot => snapshot.players.length === capacity)).toBe(true);
+    const movingSlot = seats.at(-1).slot;
+    clients.at(-1)!.send({ type: 'input', seq: 1, actions: ['right'] });
+    const confirmed = await Promise.all(clients.map(client =>
+      client.next(message => message.type === 'snapshot' && message.ack[movingSlot] === 1)));
+    expect(confirmed.every(snapshot => snapshot.players[movingSlot].vx > 0)).toBe(true);
+    clients.forEach(client => client.ws.close());
+  });
+
 });

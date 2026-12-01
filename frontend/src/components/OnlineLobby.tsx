@@ -1,3 +1,6 @@
+import { rosterCategories, RosterGeography, useRosterGeography } from './RosterGeography';
+import { fighterCountry } from '../data/fighterCountries';
+import { roomInviteUrl } from '../network/roomClient';
 import { FighterName } from './FighterName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ban, Check, ChevronLeft, ChevronRight, Copy, Crown, LogOut, Settings, Shuffle, Sliders, Swords, UserX, Users, WifiOff } from 'lucide-react';
@@ -9,7 +12,7 @@ import { fighterAsset, fighterArtPath } from '../engine/fighterSprites';
 import { movesFor } from '../combat/roster.js';
 import { ultimateText } from '../engine/presidentUltimates';
 import type { RoomState } from '../network/matchState';
-import { RosterDisplay, REGION_TABS, matchesFilter, matchesSearch, useRosterDisplay, type RegionFilter } from './CharacterSelect';
+import { RosterDisplay, matchesFilter, useRosterDisplay, type RegionFilter } from './CharacterSelect';
 import { FighterPreview } from './FighterPreview';
 import { PortraitCanvas } from './PortraitCanvas';
 import { OnlineRoomSettingsModal } from './OnlineRoomSettingsModal';
@@ -21,6 +24,7 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
   const display = useRosterDisplay();
   const { query } = display;
   const [filter, setFilter] = useState<RegionFilter>('all');
+  const [choosingStage, setChoosingStage] = useState(false);
   const [copied, setCopied] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const drag = useRef<{ x: number; id: number } | null>(null);
@@ -35,17 +39,15 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
   };
   const host = room.hostSlot === slot;
   const allReady = room.players.every(p => p?.ready && p.connected);
-  const url = new URL(`/room/${room.code}`, location.origin);
+  const url = roomInviteUrl(room.code);
 
   const roster = PRESIDENTS_DATA;
-  const filteredRoster = useMemo(() => {
-    const list = roster.filter(d => matchesFilter(d, filter) && matchesSearch(d, query));
-    if (filter === 'current' || filter === 'former') list.sort((a, b) => (b.termStart ?? 0) - (a.termStart ?? 0));
-    return list;
-  }, [filter, query]);
+  const geography = useRosterGeography(roster, filter, query);
+  const filteredRoster = geography.visibleCountries.flatMap(group => group.fighters);
 
   const info = roster.find(f => f.id === self?.fighterId) || filteredRoster[0] || roster[0];
   const infoArt = fighterArtPath(info);
+  const country = fighterCountry(info.id);
   const moves = useMemo(() => movesFor(info), [info]);
   const ultimate = ultimateText(info);
   const statBars = useMemo(() => ([
@@ -75,7 +77,7 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
   };
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(url.href); } catch { /* sin permiso de portapapeles */ }
+    try { await navigator.clipboard.writeText(url.href); } catch { window.prompt('Copia la invitación', url.href); return; }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   };
@@ -110,7 +112,6 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
       <div className="ob-slots">
         {room.players.map((p, i) => {
           const fighter = roster.find(f => f.id === p?.fighterId) || null;
-          const art = fighter ? fighterArtPath(fighter) : null;
           const accent = p?.color || '#425675';
           return <div key={i} className={`ob-slot ${i === slot ? 'me' : ''} ${p?.ready ? 'ready' : ''} ${fighter ? 'has-fighter' : ''}`}
             style={{
@@ -148,8 +149,8 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
     </div>
   );
 
-  return <><section data-gamepad-online className="ob-lobby" aria-label="Selección en línea">
-    <header className="ob-topbar">
+  return <><section data-gamepad-online className="ob-lobby online-selection" aria-label="Selección en línea">
+    <header className="ob-topbar" inert={choosingStage}>
       <div className="ob-brand">
         <Swords className="h-5 w-5 text-[#ffcc33]" aria-hidden />
         <div className="ob-brand-text">
@@ -171,40 +172,21 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
         <button type="button" onClick={() => { sound.uiClick(); onOpenConfig(); }}><Settings className="h-4 w-4" />Ajustes</button>
         <button type="button" className="ob-invite-btn" onClick={() => { sound.uiClick(); setSettingsOpen(true); }}><Sliders className="h-4 w-4" />Reglas de partida</button>
         <button type="button" className="ob-invite-btn" onClick={() => void copy()}><Copy className="h-4 w-4" />{copied ? 'Copiado' : 'Copiar invitación'}</button>
-        <button type="button" data-gamepad-back onClick={leave}><LogOut className="h-4 w-4" />Salir</button>
+        <button type="button" data-gamepad-back={choosingStage ? undefined : true} onClick={leave}><LogOut className="h-4 w-4" />Salir</button>
       </div>
     </header>
 
-    <div className="ob-main">
+    <div className="online-selection-main" inert={choosingStage}>
       <section className="ob-preview" aria-label="Vista previa del personaje">
         {playersPanel}
-        <div className="ob-stage-carousel" aria-label="Escenario">
-          <button type="button" className="ob-stage-nav" disabled={!host}
-            aria-label="Escenario anterior" onClick={() => setStage(room.stage - 1)}><ChevronLeft className="h-4 w-4" /></button>
-          <div className="ob-stage-slide"
-            onPointerDown={onDragStart} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
-            style={{ touchAction: host ? 'pan-y' : 'auto', cursor: host ? 'grab' : 'default' }}>
-            <img src={stageArt} alt="" draggable={false} />
-            <div className="ob-stage-slide-meta">
-              <b>{stage.name}</b>
-              <small>{stage.city} · {room.stage + 1}/{stageCount}</small>
-            </div>
-          </div>
-          <button type="button" className="ob-stage-nav" disabled={!host}
-            aria-label="Siguiente escenario" onClick={() => setStage(room.stage + 1)}><ChevronRight className="h-4 w-4" /></button>
-          <div className="ob-stage-dots" aria-hidden>
-            {STAGES_DATA.map((_, i) => <span key={i} className={`ob-stage-dot ${i === room.stage ? 'on' : ''}`} />)}
-          </div>
-        </div>
-
         <div className="ob-character-card" style={{ ['--accent' as any]: info.palette.accent.base }}>
           <div className="ob-card-bg" aria-hidden>
-            <div className="ob-bg-stage" style={{ backgroundImage: `url("${stageArt}")` }} />
+            {country && <img className="online-model-flag" src={country.asset} alt="" />}
             <div className="ob-bg-color" style={{ background: `radial-gradient(120% 90% at 78% 30%, color-mix(in srgb, ${info.palette.accent.base} 24%, transparent), transparent 58%), linear-gradient(90deg, rgba(8,13,24,.18) 0%, rgba(8,13,24,.04) 45%, rgba(8,13,24,.22) 100%)` }} />
           </div>
           <div className="ob-hero-art">
             <div className="ob-hero-fighter me solo">
-              <FighterPreview president={info} selected={Boolean(self?.fighterId)} large />
+              {infoArt ? <img src={fighterAsset(infoArt, 'selection.webp')} alt="" decoding="async" /> : <FighterPreview president={info} selected large />}
             </div>
           </div>
           <div className="ob-char-info">
@@ -234,28 +216,29 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
         </div>
       </section>
 
-      <aside className="ob-roster" aria-label="Selector de personajes">
+      <aside className="ob-roster versus-roster" aria-label="Selector de personajes">
         <div className="ob-roster-head">
-          <h3>Personajes</h3>
-          <RosterDisplay display={display} />
-          <div className="ob-filters" aria-label="Filtros de personajes"
+          <div className="ob-filters versus-filters" aria-label="Filtros de personajes"
             onWheel={e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
-            {REGION_TABS.map(rt => {
+            {rosterCategories.map(rt => {
               const count = roster.filter(fighter => matchesFilter(fighter, rt.id)).length;
               return <button key={rt.id} type="button" aria-pressed={filter === rt.id}
-                onClick={() => { sound.uiClick(); setFilter(rt.id); }}>
+                onClick={() => { sound.uiClick(); setFilter(rt.id); geography.setLocation(''); }}>
                 {rt.label} <span className="ob-filter-count">{count}</span>
               </button>;
             })}
           </div>
+          <div className="versus-roster-tools"><RosterGeography geography={geography} /><RosterDisplay display={display} /></div>
         </div>
         {!filteredRoster.length && <p role="status">No se encontraron luchadores.</p>}
-        <div className="ob-grid" aria-label="Personajes">
+        <div className="versus-roster-rail" aria-label="Personajes">
           <button type="button" className="ob-tile ob-tile-random" aria-label="Personaje aleatorio" disabled={!filteredRoster.length} onClick={pickRandom}>
             <span className="ob-tile-art ob-tile-art-random"><Shuffle className="h-7 w-7" /></span>
             <span className="ob-tile-name">Aleatorio</span>
           </button>
-          {filteredRoster.map(d => {
+          {geography.visibleCountries.flatMap(({ code, name, continent, fighters }) => [
+            <div key={`country-${code}`} className="versus-country-divider"><small>{continent}</small><strong>{name}</strong></div>,
+            ...fighters.map(d => {
             const pickers = room.players
               .map((p, i) => p?.fighterId === d.id ? { slot: i, color: p.color || '#94a3b8', ready: p.ready, me: i === slot } : null)
               .filter((x): x is { slot: number; color: string; ready: boolean; me: boolean } => Boolean(x));
@@ -274,7 +257,8 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
                 {pickers.map(p => <span key={p.slot} className="ob-badge" style={{ background: p.color }}>J{p.slot + 1}{p.ready ? '✓' : ''}</span>)}
               </span>}
             </button>;
-          })}
+            }),
+          ])}
         </div>
         <div className="ob-roster-actions">
           <button type="button" disabled={!self?.fighterId}
@@ -282,15 +266,42 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
             className={`ob-ready ${self?.ready ? 'on' : ''}`}>
             {self?.ready ? '✓ LISTO (cambiar)' : 'ESTOY LISTO'}
           </button>
-          {host && <button type="button" disabled={!allReady}
-            onClick={() => { sound.uiConfirm(); send({ type: 'start' }); }}
-            className="ob-fight">¡PELEAR!</button>}
+          <button type="button" className="ob-fight versus-confirm" onClick={() => setChoosingStage(true)}>{host ? 'Elegir escenario' : 'Ver escenario'}</button>
           <p className="ob-status" role="status">
             {allReady ? 'Todos listos. ¡A combatir!' : host ? 'Espera a que todos estén listos.' : 'Elige luchador y confirma.'}
           </p>
         </div>
       </aside>
     </div>
+    {choosingStage && <section className="online-stage-picker victory-overlay" aria-label="Elegir escenario" role="dialog" aria-modal="true">
+      <img className="online-stage-backdrop" src={stageArt} alt="" />
+      <div className="versus-stage-controls">
+        <div className="ob-stage-carousel" aria-label="Escenario">
+          <button type="button" className="ob-stage-nav" disabled={!host}
+            aria-label="Escenario anterior" onClick={() => setStage(room.stage - 1)}><ChevronLeft className="h-4 w-4" /></button>
+          <div className="ob-stage-slide"
+            onPointerDown={onDragStart} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
+            style={{ touchAction: host ? 'pan-y' : 'auto', cursor: host ? 'grab' : 'default' }}>
+            <div className="ob-stage-slide-meta">
+              <b>{stage.name}</b>
+              <small>{stage.city} · {room.stage + 1}/{stageCount}</small>
+            </div>
+          </div>
+          <button type="button" className="ob-stage-nav" disabled={!host}
+            aria-label="Siguiente escenario" onClick={() => setStage(room.stage + 1)}><ChevronRight className="h-4 w-4" /></button>
+          <div className="ob-stage-dots" aria-hidden>
+            {STAGES_DATA.map((_, i) => <span key={i} className={`ob-stage-dot ${i === room.stage ? 'on' : ''}`} />)}
+          </div>
+        </div>
+
+        <div className="online-stage-actions">
+          <button type="button" className="console-btn" data-gamepad-back onClick={() => setChoosingStage(false)}>Volver a luchadores</button>
+          {host && <button type="button" disabled={!allReady} className="ob-fight versus-confirm"
+            onClick={() => { sound.uiConfirm(); send({ type: 'start' }); }}>¡Pelear!</button>}
+        </div>
+        {host && !allReady && <p role="status">Todos deben confirmar su luchador para empezar.</p>}
+      </div>
+    </section>}
   </section>
   {settingsOpen && <OnlineRoomSettingsModal room={room} slot={slot} send={send} onClose={() => setSettingsOpen(false)} />}
   </>;
