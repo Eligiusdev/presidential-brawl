@@ -2349,3 +2349,8 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   .versus-roster-tools .roster-search-icon { display: none; }
   .versus-roster-tools .roster-search-input { padding-inline: 4px; }
 }
+
+@media (orientation: landscape) {
+  html[data-mobile] .match-toolbar [data-mobile-pause-action] { display: none; }
+  html[data-mobile] .apex-frame-combat .match-fighter-card { max-width: 155px; }
+}

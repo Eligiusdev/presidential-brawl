@@ -354,7 +354,7 @@ export function GameHUD({
                     sound.uiClick();
                     onOpenConfig();
                   }}
-                  aria-label="Configuración"
+                  aria-label="Configuración" data-mobile-pause-action
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2a344d] bg-[#0b0f1b]/90 text-[#cbd5e1] hover:border-[#ffcc33] hover:text-white"
                 >
                   <Settings className="h-4 w-4" />
@@ -364,7 +364,7 @@ export function GameHUD({
                     sound.uiClick();
                     onOpenMatchConfig();
                   }}
-                  aria-label="Reglas de partida"
+                  aria-label="Reglas de partida" data-mobile-pause-action
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2a344d] bg-[#0b0f1b]/90 text-[#cbd5e1] hover:border-[#ffcc33] hover:text-white"
                 >
                   <Sliders className="h-4 w-4" />
