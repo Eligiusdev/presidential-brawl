@@ -1,3 +1,4 @@
+import { SelectionArtwork } from './SelectionArtwork';
 import { VersusModel } from './VersusCharacterSelect';
 import { rosterCategories, RosterGeography, useRosterGeography } from './RosterGeography';
 import { fighterCountry } from '../data/fighterCountries';
@@ -9,7 +10,7 @@ import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
 import { sound } from '../audio/soundEngine';
 import { stageArtUrl } from '../engine/stageAtmosphere';
-import { fighterAsset, fighterArtPath } from '../engine/fighterSprites';
+import { fighterArtPath } from '../engine/fighterSprites';
 import { movesFor } from '../combat/roster.js';
 import { ultimateText } from '../engine/presidentUltimates';
 import type { RoomState } from '../network/matchState';
@@ -193,7 +194,7 @@ export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig 
           </div>
           <div className="ob-hero-art">
             <div className="ob-hero-fighter me solo">
-              {infoArt ? <img src={fighterAsset(infoArt, 'selection.webp')} alt="" decoding="async" /> : <FighterPreview president={info} selected large />}
+              {infoArt ? <SelectionArtwork key={infoArt} fighterId={info.id} path={infoArt} /> : <FighterPreview president={info} selected large />}
             </div>
           </div>
           <div className="ob-char-info">

@@ -3696,10 +3696,15 @@ export function renderCharacterPreview(
   transparent = false
 ) {
   if (!previewOff) return;
-  const ctx = previewOff.getContext('2d');
+  const surface = transparent ? targetCanvas : previewOff;
+  const ctx = surface.getContext('2d');
   if (!ctx) return;
+  ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, 112, 112);
+  ctx.clearRect(0, 0, surface.width, surface.height);
+  const scale = Math.min(surface.width, surface.height) / 112;
+  ctx.translate((surface.width - 112 * scale) / 2, surface.height - 112 * scale);
+  ctx.scale(scale, scale);
 
   if (!transparent) {
     ctx.fillStyle = '#0e1422';
@@ -3767,6 +3772,9 @@ export function renderCharacterPreview(
     ctx.fillStyle = '#fff3a0';
     ctx.fillRect(56 + faceDir * 29, 54, 8 * faceDir, 5);
   }
+
+  ctx.restore();
+  if (transparent) return;
 
   const dCtx = targetCanvas.getContext('2d');
   if (dCtx) {
