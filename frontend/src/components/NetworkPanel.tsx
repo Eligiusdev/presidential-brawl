@@ -97,6 +97,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const authenticatedSocket = useRef<WebSocket | null>(null);
   const currentSeat = useRef<Seat | null>(null);
   const sequence = useRef(0);
+  const [serverFighterIDs, setServerFighterIDs] = useState<string[]>();
   const serverCheckpointVersion = useRef<number | undefined>(undefined);
   const rollbackRequestId = useRef(0);
   const rollbackTimeline = useRef<LiveRollback | null>(null);
@@ -275,6 +276,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         techniqueSupport.current = ((data.inputMask ?? 0) & techniqueInputMask) === techniqueInputMask;
         setShowTechniques(techniqueSupport.current);
         serverCheckpointVersion.current = data.checkpointVersion;
+        setServerFighterIDs(data.fighterIds);
         if (data.protocol !== ROOM_PROTOCOL) incompatibleProtocol();
         else send({
           ...request, protocol: ROOM_PROTOCOL, clientId: getClientId(),
@@ -644,7 +646,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const selectedFormat = formatOptions.find(f => f.maxPlayers === capacity && f.teamSize === teamSize) || formatOptions[0];
   if (!open) return null;
   if (room && seat && !room.playing) return <>
-    <OnlineLobby room={room} slot={seat.slot} send={recovering || incompatible ? () => {} : send} leave={leave} onOpenConfig={onOpenConfig} />
+    <OnlineLobby fighterIDs={serverFighterIDs} room={room} slot={seat.slot} send={recovering || incompatible ? () => {} : send} leave={leave} onOpenConfig={onOpenConfig} />
     {status && <p className="online-status" role="status">{status} {reloadButton}</p>}
   </>;
   const championSlot = room?.standings?.[0];

@@ -43,7 +43,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
     if (movedStep.current) stepHeading.current?.focus();
   }, [choosingStage]);
   useLayoutEffect(() => {
-    if (rosterRail.current) rosterRail.current.scrollLeft = 0;
+    if (rosterRail.current) rosterRail.current.scrollTop = 0;
   }, [roster, filter, query, location]);
   useLayoutEffect(() => {
     arenaRail.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -54,9 +54,10 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
     setChoosingStage(next);
   };
   const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
+  const [preview, setPreview] = useState<PresidentData | null>(null);
   const p1 = roster[sel[0]] || roster[0];
   const p2 = roster[sel[1]] || roster[0];
-  const info = activeSlot === 0 ? p1 : p2;
+  const info = preview ?? (activeSlot === 0 ? p1 : p2);
   const moves = useMemo(() => movesFor(info), [info]);
   const ultimate = useMemo(() => ultimateText(info), [info]);
   const stage = STAGES_DATA[stageSel] || STAGES_DATA[0];
@@ -84,6 +85,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
 
   const pick = (idx: number) => {
     sound.uiClick();
+    setPreview(null);
     if (activeSlot === 0) onChangeSel([idx, sel[1]]);
     else onChangeSel([sel[0], idx]);
   };
@@ -130,8 +132,8 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
       <div className="versus-character-step">
         <section className="versus-lineup" aria-label="Luchadores elegidos">
           <div className="versus-models">
-            <VersusModel fighter={p1} label="Jugador 1" selected={activeSlot === 0} onSelect={() => setActiveSlot(0)} />
-            <VersusModel fighter={p2} label={vsAI ? 'IA' : 'Jugador 2'} selected={activeSlot === 1} facingLeft onSelect={() => setActiveSlot(1)} />
+            <VersusModel fighter={(activeSlot === 0 && preview) || p1} label="Jugador 1" selected={activeSlot === 0} onSelect={() => setActiveSlot(0)} />
+            <VersusModel fighter={(activeSlot === 1 && preview) || p2} label={vsAI ? 'IA' : 'Jugador 2'} selected={activeSlot === 1} facingLeft onSelect={() => setActiveSlot(1)} />
           </div>
           <details className="versus-profile">
             <summary>Ficha de {info.name}</summary>
@@ -175,12 +177,7 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
               <RosterDisplay display={display} />
             </div>
           </div>
-          <div className="versus-roster-rail" ref={rosterRail} aria-label="Personajes"
-            onWheel={event => {
-              if (!event.ctrlKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-                event.currentTarget.scrollLeft += event.deltaY;
-              }
-            }}>
+          <div className="versus-roster-rail fighter-grid" ref={rosterRail} aria-label="Personajes" onPointerLeave={() => setPreview(null)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPreview(null); }}>
             {!visibleCountries.length && <p role="status">No se encontraron luchadores.</p>}
             {visibleCountries.flatMap(({ code, continent, name, fighters }) => [
               <div key={`country-${code}`} className="versus-country-divider">
@@ -196,6 +193,8 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
                 return (
                   <button key={d.id} type="button" aria-pressed={mine} className={`ob-tile ${mine ? 'mine' : ''} ${(isP1 || isP2) && !mine ? 'taken' : ''}`}
                     style={ring ? { ['--ring' as any]: ring } : undefined}
+                    onFocus={() => setPreview(d)}
+                    onPointerEnter={event => { if (event.pointerType === 'mouse') setPreview(d); }}
                     onClick={() => pick(realIdx)}>
                     <span className="ob-tile-art"><FighterPreview president={d} selected={isP1 || isP2} /></span>
                     <span className="ob-tile-name"><FighterName fighter={d} /></span>
@@ -228,25 +227,26 @@ export function VersusCharacterSelect({ roster, sel, stageSel, vsAI, config, onC
   );
 }
 
-function VersusModel({ fighter, label, selected, facingLeft, onSelect }: {
-  fighter: PresidentData; label: string; selected: boolean; facingLeft?: boolean; onSelect: () => void;
+export function VersusModel({ fighter, label, selected, facingLeft, onSelect }: {
+  fighter: PresidentData; label: string; selected: boolean; facingLeft?: boolean; onSelect?: () => void;
 }) {
   const path = fighterArtPath(fighter);
   const country = fighterCountry(fighter.id);
-  return <button type="button" className="versus-model" aria-pressed={selected} data-gamepad-initial={selected || undefined}
-    onClick={() => { sound.uiClick(); onSelect(); }}>
+  const Tag = onSelect ? 'button' : 'div';
+  return <Tag type={onSelect ? 'button' : undefined} className="versus-model" aria-pressed={onSelect ? selected : undefined} data-gamepad-initial={onSelect && selected || undefined}
+    onClick={onSelect && (() => { sound.uiClick(); onSelect(); })}>
     {country && <span className="versus-model-flag" title={historicalCountryReference.has(fighter.id) ? `Referencia geográfica actual: ${country.name}` : country.name}>
       <img src={country.asset} alt="" draggable={false} />
     </span>}
     <span className="versus-model-art">
-      {path ? <VersusModelImage key={path} path={path} facingLeft={facingLeft} /> : <FighterPreview president={fighter} selected large />}
+      {path ? <VersusModelImage key={path} path={path} facingLeft={facingLeft} /> : <FighterPreview president={fighter} selected large facingLeft={facingLeft} />}
     </span>
     <span className="versus-model-info">
       <small>{label}</small>
       <strong><FighterName fighter={fighter} /></strong>
       <span>{fighter.title} · {fighter.era}</span>
     </span>
-  </button>;
+  </Tag>;
 }
 
 function VersusModelImage({ path, facingLeft }: { path: string; facingLeft?: boolean }) {

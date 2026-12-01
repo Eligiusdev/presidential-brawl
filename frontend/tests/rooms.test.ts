@@ -144,4 +144,35 @@ describe('server-frontend room communication', () => {
     clients.forEach(client => client.ws.close());
   });
 
+
+  it('isolates two simultaneous rooms with the new Asian fighters', async () => {
+    const startDuel = async (stage: number) => {
+      const host = await connect({ type: 'create', maxPlayers: 2, public: false });
+      const hello = await host.next(message => message.type === 'hello');
+      expect(hello.fighterIds).toEqual(expect.arrayContaining(['xijinping', 'kimjongun']));
+      const seat = await host.next(message => message.type === 'seat');
+      const guest = await connect({ type: 'join', code: seat.code });
+      await guest.next(message => message.type === 'seat');
+      host.send({ type: 'stage', stage });
+      host.send({ type: 'select', fighterId: 'xijinping' });
+      guest.send({ type: 'select', fighterId: 'kimjongun' });
+      host.send({ type: 'ready', ready: true });
+      guest.send({ type: 'ready', ready: true });
+      await host.next(message => message.type === 'room' && message.stage === stage &&
+        message.players.every((player: any) => player?.ready));
+      host.send({ type: 'start' });
+      const snapshot = await guest.next(message => message.type === 'snapshot');
+      expect(snapshot.players.map((player: any) => player.fighterId)).toEqual(['xijinping', 'kimjongun']);
+      return { host, guest, snapshot };
+    };
+    const [a, b] = await Promise.all([startDuel(0), startDuel(1)]);
+    expect([a.snapshot.stage, b.snapshot.stage]).toEqual([0, 1]);
+    a.guest.send({ type: 'input', seq: 1, actions: ['right'] });
+    const moved = await a.host.next(message => message.type === 'snapshot' && message.ack[1] === 1);
+    const untouched = await b.host.next(message => message.type === 'snapshot' && message.tick >= moved.tick);
+    expect(untouched.stage).toBe(1);
+    expect(untouched.ack[1]).not.toBe(1);
+    expect(untouched.players[1].x).toBe(b.snapshot.players[1].x);
+  });
+
 });

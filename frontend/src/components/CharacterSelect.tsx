@@ -16,7 +16,7 @@ import { SelectionRail } from './SelectionRail';
 
 export type RegionFilter = 'new' | 'all' | PresidentRegion | 'current' | 'former' | 'mythic';
 
-const NEW_FIGHTERS = new Set(['maduro', 'putin', 'obama', 'napoleon', 'antoinette', 'bathory', 'xiomara', 'diazcanel', 'ortega', 'gengis']);
+const NEW_FIGHTERS = new Set(['maduro', 'putin', 'obama', 'napoleon', 'antoinette', 'bathory', 'xiomara', 'diazcanel', 'ortega', 'gengis', 'xijinping', 'kimjongun']);
 
 function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();

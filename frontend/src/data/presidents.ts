@@ -1611,6 +1611,24 @@ const HISTORICAL_SEEDS: PresidentSeed[] = [
     sigType: 'fencing', sigName: 'Viento de Karakórum', powerSourceId: 'libertador',
     ultName: 'Estandarte de la Estepa', ultCry: '¡Al galope!',
   },
+  {
+    id: 'xijinping', name: 'Xi Jinping', title: 'China', era: 'Liderazgo contemporáneo',
+    region: 'af_as', rosterGroup: 'current', role: 'Control de espacio', taunt: '¡A la arena!',
+    stats: { speed: 4.7, weight: 1.09, jumpForce: 12.3, power: 1.06 },
+    skin: '#d3a082', suit: '#202d43', accent: '#e34f43', hair: '#252129',
+    build: 'athletic', outfit: 'suit', weapon: 'gloves', hatOrHair: 'combover', tieOrSash: 'gold_sash',
+    face: { faceShape: 'oval', eyeStyle: 'determined', eyeColor: '#3e2d2a', noseStyle: 'straight', mouthStyle: 'serious', facialHair: 'none' },
+    sigType: 'pulse', sigName: 'Onda de jade', powerSourceId: 'pulso', ultName: 'Horizonte de Jade', ultCry: '¡Al frente!',
+  },
+  {
+    id: 'kimjongun', name: 'Kim Jong-un', title: 'Corea del Norte', era: 'Liderazgo contemporáneo',
+    region: 'af_as', rosterGroup: 'current', role: 'Presión a corta distancia', taunt: '¡A la arena!',
+    stats: { speed: 4.6, weight: 1.17, jumpForce: 11.9, power: 1.14 },
+    skin: '#d3a082', suit: '#272531', accent: '#70b8ff', hair: '#252129',
+    build: 'heavy', outfit: 'suit', weapon: 'gloves', hatOrHair: 'combover', tieOrSash: 'gold_sash',
+    face: { faceShape: 'oval', eyeStyle: 'determined', eyeColor: '#3e2d2a', noseStyle: 'straight', mouthStyle: 'serious', facialHair: 'none' },
+    sigType: 'quake', sigName: 'Embestida del paso', powerSourceId: 'pulso', ultName: 'Trueno de Paektu', ultCry: '¡Al frente!',
+  },
 ];
 
 export const PRESIDENTS_DATA: PresidentData[] = HISTORICAL_SEEDS.map(buildPresident);

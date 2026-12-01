@@ -3,7 +3,7 @@ import { renderCharacterPreview } from '../engine/pixelRenderer';
 import { fighterAsset, fighterArtPath, paintSprite } from '../engine/fighterSprites';
 import type { PresidentData } from '../types/game';
 
-type Props = { president: PresidentData; selected: boolean; large?: boolean };
+type Props = { president: PresidentData; selected: boolean; large?: boolean; facingLeft?: boolean };
 type Clip = 'guard' | 'walk' | 'jab' | 'slash' | 'up' | 'down' | 'victory' | 'rage' | 'ultimate' | 'jump';
 
 const ACTIONS: Clip[] = ['jab', 'slash', 'up', 'down', 'walk', 'victory', 'rage', 'ultimate', 'jump'];
@@ -12,7 +12,7 @@ export function FighterPreview(props: Props) {
   return <PreviewArt key={fighterArtPath(props.president) ?? props.president.id} {...props} />;
 }
 
-function PreviewArt({ president, selected, large = false }: Props) {
+function PreviewArt({ president, selected, large = false, facingLeft = false }: Props) {
   const path = fighterArtPath(president);
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
@@ -63,13 +63,13 @@ function PreviewArt({ president, selected, large = false }: Props) {
         }
       } else {
         const pose = large && Math.floor((now - start) / 2600) % 5 === 2 ? 'sig' : 'idle';
-        renderCharacterPreview(canvas, president, pose, tick, 1);
+        renderCharacterPreview(canvas, president, pose, tick, facingLeft ? -1 : 1, large);
       }
       if (selected || large) raf = requestAnimationFrame(draw);
     };
     draw(start);
     return () => cancelAnimationFrame(raf);
-  }, [path, president, selected, large]);
+  }, [path, president, selected, large, facingLeft]);
 
   if (path && !large) {
     return <img loading="lazy" decoding="async" width={112} height={112}

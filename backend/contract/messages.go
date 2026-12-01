@@ -91,6 +91,7 @@ type ErrorMessage struct {
 }
 
 type HelloMessage struct {
+	FighterIDs []string `json:"fighterIds,omitempty"`
 	CheckpointVersion int `json:"checkpointVersion,omitempty"`
 	InputMask uint16 `json:"inputMask,omitempty"`
 	BinaryInput bool `json:"binaryInput,omitempty"`

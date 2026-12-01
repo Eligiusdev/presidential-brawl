@@ -1,3 +1,4 @@
+import { VersusModel } from './VersusCharacterSelect';
 import { rosterCategories, RosterGeography, useRosterGeography } from './RosterGeography';
 import { fighterCountry } from '../data/fighterCountries';
 import { roomInviteUrl } from '../network/roomClient';
@@ -18,8 +19,8 @@ import { PortraitCanvas } from './PortraitCanvas';
 import { OnlineRoomSettingsModal } from './OnlineRoomSettingsModal';
 import { setPlayerName } from '../network/playerIdentity';
 
-export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
-  room: RoomState; slot: number; send: (message: object) => void; leave: () => void; onOpenConfig: () => void;
+export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig }: {
+  fighterIDs?: string[]; room: RoomState; slot: number; send: (message: object) => void; leave: () => void; onOpenConfig: () => void;
 }) {
   const display = useRosterDisplay();
   const { query } = display;
@@ -41,11 +42,14 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
   const allReady = room.players.every(p => p?.ready && p.connected);
   const url = roomInviteUrl(room.code);
 
-  const roster = PRESIDENTS_DATA;
+  const roster = useMemo(() => PRESIDENTS_DATA.filter(fighter =>
+    fighterIDs ? fighterIDs.includes(fighter.id) : !['xijinping', 'kimjongun'].includes(fighter.id)), [fighterIDs]);
   const geography = useRosterGeography(roster, filter, query);
   const filteredRoster = geography.visibleCountries.flatMap(group => group.fighters);
 
   const info = roster.find(f => f.id === self?.fighterId) || filteredRoster[0] || roster[0];
+  const opponent = room.maxPlayers === 2 ? roster.find(fighter =>
+    fighter.id === room.players[slot === 0 ? 1 : 0]?.fighterId) : undefined;
   const infoArt = fighterArtPath(info);
   const country = fighterCountry(info.id);
   const moves = useMemo(() => movesFor(info), [info]);
@@ -176,10 +180,13 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
       </div>
     </header>
 
-    <div className="online-selection-main" inert={choosingStage}>
+    <div className={`online-selection-main ${opponent ? 'online-selection-duel' : ''}`} inert={choosingStage}>
       <section className="ob-preview" aria-label="Vista previa del personaje">
         {playersPanel}
-        <div className="ob-character-card" style={{ ['--accent' as any]: info.palette.accent.base }}>
+        {opponent ? <div className="online-duel-models">
+          <VersusModel fighter={info} label="Tú" selected />
+          <VersusModel fighter={opponent} label="Rival" selected={false} facingLeft />
+        </div> : <div className="ob-character-card" style={{ ['--accent' as any]: info.palette.accent.base }}>
           <div className="ob-card-bg" aria-hidden>
             {country && <img className="online-model-flag" src={country.asset} alt="" />}
             <div className="ob-bg-color" style={{ background: `radial-gradient(120% 90% at 78% 30%, color-mix(in srgb, ${info.palette.accent.base} 24%, transparent), transparent 58%), linear-gradient(90deg, rgba(8,13,24,.18) 0%, rgba(8,13,24,.04) 45%, rgba(8,13,24,.22) 100%)` }} />
@@ -213,7 +220,7 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
       </section>
 
       <aside className="ob-roster versus-roster" aria-label="Selector de personajes">
@@ -231,7 +238,7 @@ export function OnlineLobby({ room, slot, send, leave, onOpenConfig }: {
           <div className="versus-roster-tools"><RosterGeography geography={geography} /><RosterDisplay display={display} /></div>
         </div>
         {!filteredRoster.length && <p role="status">No se encontraron luchadores.</p>}
-        <div className="versus-roster-rail" aria-label="Personajes">
+        <div className="versus-roster-rail fighter-grid" aria-label="Personajes">
           <button type="button" className="ob-tile ob-tile-random" aria-label="Personaje aleatorio" disabled={!filteredRoster.length} onClick={pickRandom}>
             <span className="ob-tile-art ob-tile-art-random"><Shuffle className="h-7 w-7" /></span>
             <span className="ob-tile-name">Aleatorio</span>

@@ -3692,7 +3692,8 @@ export function renderCharacterPreview(
   d: PresidentData,
   anim: PreviewAnimState,
   tick: number,
-  faceDir: 1 | -1
+  faceDir: 1 | -1,
+  transparent = false
 ) {
   if (!previewOff) return;
   const ctx = previewOff.getContext('2d');
@@ -3700,13 +3701,15 @@ export function renderCharacterPreview(
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, 112, 112);
 
-  ctx.fillStyle = '#0e1422';
-  ctx.fillRect(0, 0, 112, 112);
-  ctx.fillStyle = '#141c30';
-  for (let y = 0; y < 112; y += 8) ctx.fillRect(0, y, 112, 1);
-  for (let x = 0; x < 112; x += 8) ctx.fillRect(x, 0, 1, 112);
-  ctx.fillStyle = '#1b2640';
-  ctx.fillRect(16, 97, 80, 5);
+  if (!transparent) {
+    ctx.fillStyle = '#0e1422';
+    ctx.fillRect(0, 0, 112, 112);
+    ctx.fillStyle = '#141c30';
+    for (let y = 0; y < 112; y += 8) ctx.fillRect(0, y, 112, 1);
+    for (let x = 0; x < 112; x += 8) ctx.fillRect(x, 0, 1, 112);
+    ctx.fillStyle = '#1b2640';
+    ctx.fillRect(16, 97, 80, 5);
+  }
 
   const synthetic: RenderFighterState = {
     pi: 99,

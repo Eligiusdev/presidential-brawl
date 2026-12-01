@@ -7,7 +7,7 @@ const continents = {
   IE: 'Europa', ES: 'Europa', RU: 'Europa', HU: 'Europa', GR: 'Europa', BG: 'Europa',
   'GB-SCT': 'Europa',
   ZA: 'África', BF: 'África', GH: 'África', TZ: 'África',
-  TR: 'Asia', TW: 'Asia', IN: 'Asia', JP: 'Asia', MN: 'Asia',
+  TR: 'Asia', TW: 'Asia', IN: 'Asia', JP: 'Asia', MN: 'Asia', CN: 'Asia', KP: 'Asia',
 } as const;
 
 type CountryCode = keyof typeof continents;
@@ -29,7 +29,7 @@ const countries: Partial<Record<string, CountryCode>> = {
   musashi: 'JP', policarpa: 'CO', ricaurte: 'CO', abelardo: 'CO', petro: 'CO',
   uribe: 'CO', santos: 'CO', duque: 'CO', elcid: 'ES',
   bukele: 'SV', putin: 'RU', bathory: 'HU', xiomara: 'HN',
-  diazcanel: 'CU', ortega: 'NI', gengis: 'MN',
+  diazcanel: 'CU', ortega: 'NI', gengis: 'MN', xijinping: 'CN', kimjongun: 'KP',
   wallace: 'GB-SCT', aquiles: 'GR', alejandro: 'GR', cesar: 'IT', espartaco: 'BG',
 };
 

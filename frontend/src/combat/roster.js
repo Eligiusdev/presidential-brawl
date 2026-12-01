@@ -5,6 +5,8 @@ import { MOVE_NAMES } from './moveNames';
 // Las frases se leen de izquierda a derecha. La pausa crea una trampa de tiempo,
 // reverso cubre la espalda, suelo recorre el piso y arco describe una parábola.
 const repertoire = {
+  xijinping: ['toque bajo', 'suelo rayo pausa', 'alto arco', 'suelo reverso arco'],
+  kimjongun: ['toque martillo', 'carga martillo carga', 'gancho alto', 'bajo martillo barrido'],
   maduro: ["toque pausa bajo","arco reverso arco","gancho arco alto","suelo bajo pausa"],
   putin: ["reverso gancho","punta pausa martillo","alto pausa gancho","bajo reverso barrido"],
   obama: ["toque alto pausa","rayo arco suelo","gancho alto arco","rayo suelo bajo"],
@@ -74,6 +76,8 @@ const repertoire = {
 };
 
 const labels = {
+  xijinping: ['Palma de jade', 'Arco de la grulla', 'Muralla de luz'],
+  kimjongun: ['Puño del paso', 'Alzada de hierro', 'Pisada de Paektu'],
   maduro: ["Pulso caribeño","Quiebre del Ávila","Compás de costa"],
   putin: ["Paso de hielo","Ventisca alta","Guardia de nieve"],
   obama: ["Apertura de Chicago","Nota ascendente","Réplica en tierra"],

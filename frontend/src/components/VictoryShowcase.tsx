@@ -1,3 +1,4 @@
+import { renderCharacterPreview } from '../engine/pixelRenderer';
 import { useEffect, useRef } from 'react';
 import type { PresidentData } from '../types/game';
 import { victoryTheme } from '../data/victoryThemes';
@@ -18,6 +19,11 @@ export function VictoryShowcase({ fighter }: { fighter: PresidentData }) {
     let disposed = false;
     let celebration: HTMLImageElement | undefined;
     const path = fighterArtPath(fighter);
+    const procedural = path ? null : document.createElement('canvas');
+    if (procedural) {
+      procedural.width = procedural.height = 112;
+      renderCharacterPreview(procedural, fighter, 'victory', 60, 1, true);
+    }
     if (path && customCelebrations.has(fighter.id)) {
       const image = new Image();
       image.src = fighterAsset(path, 'victory.webp');
@@ -106,6 +112,8 @@ export function VictoryShowcase({ fighter }: { fighter: PresidentData }) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(celebration, pose * width, 0, width, celebration.naturalHeight,
           -width * scale / 2, -176 * scale, width * scale, celebration.naturalHeight * scale);
+      } else if (procedural) {
+        ctx.drawImage(procedural, -76, -133, 152, 152);
       } else {
         paintSprite(ctx, fighter, 'victory', tick + 10, 1, 1.74);
       }

@@ -16,7 +16,7 @@ var fighterIDs = []string{
 	"juana", "espartaco", "musashi", "policarpa", "wallace", "elcid", "ricaurte", "simo",
 	"abelardo", "petro", "uribe", "santos", "duque", "bukele", "sheinbaum", "milei",
 	"trump", "macron", "noboa", "kast", "biden", "maduro", "putin", "obama",
-	"napoleon", "antoinette", "bathory", "xiomara", "diazcanel", "ortega", "gengis",
+	"napoleon", "antoinette", "bathory", "xiomara", "diazcanel", "ortega", "gengis", "xijinping", "kimjongun",
 }
 
 func FighterIDs() []string { return fighterIDs }
