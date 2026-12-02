@@ -1,3 +1,4 @@
+import { PIXEL_PRESET_DIMS } from '../config/defaultConfig';
 import type { GameConfig } from '../types/game';
 
 const profiles = [
@@ -45,4 +46,16 @@ export function onlineCanvasWidth(cssWidth: number, dpr: number,
   maxDpr: GameConfig['video']['maxDpr'], quality: RenderQuality) {
   if (cssWidth <= 0) return 0;
   return Math.ceil(Math.min(1920, cssWidth * Math.max(1, Math.min(dpr, maxDpr ?? 1.5)) * quality.scale) / 16) * 16;
+}
+
+
+export function onlineRenderSize(video: GameConfig['video'], mobile: boolean, quality: RenderQuality) {
+  const preset = PIXEL_PRESET_DIMS[video.pixelPreset] ?? PIXEL_PRESET_DIMS.modern;
+  const mode = video.onlineGraphics ?? 'auto';
+  const useHD = mode === 'hd' || (mode === 'auto' && !mobile);
+  // At the lowest quality tier the HD preset falls back to the ordinary canvas.
+  const base = useHD && quality.particleStep < 3
+    ? (mobile ? PIXEL_PRESET_DIMS.ultra : { w: 1280, h: 720 })
+    : preset;
+  return { width: Math.round(base.w * quality.scale), height: Math.round(base.h * quality.scale) };
 }

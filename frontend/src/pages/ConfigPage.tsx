@@ -163,6 +163,16 @@ export function ConfigPage() {
                   </div>
                 </label>
               </div>
+              <label className="block text-sm font-semibold text-[#cbd5e1]">
+                <span className="mb-2 block text-xs font-semibold uppercase tracking-wider">Gráficos en línea</span>
+                <select className="w-full rounded-lg border border-[#2f3f5f] bg-[#141d31] px-3 py-2.5 text-white"
+                  value={config.video.onlineGraphics ?? 'auto'}
+                  onChange={event => updateVideo('onlineGraphics', event.target.value as NonNullable<GameConfig['video']['onlineGraphics']>)}>
+                  <option value="auto">Automático · HD en PC, fluidez en móvil</option>
+                  <option value="hd">HD adaptativo · más detalle</option>
+                  <option value="arcade">Arcade · resolución y filtro de pantalla elegidos</option>
+                </select>
+              </label>
               <ToggleRow label="Calidad gráfica adaptativa" desc="Ajusta la resolución automáticamente para mantener fluidez" checked={config.video.adaptiveQuality !== false} onChange={v => updateVideo('adaptiveQuality', v)} />
               <div>
                 <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#cbd5e1] mb-3">Resolución nativa del búfer pixelado</h3>

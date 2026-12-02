@@ -4,14 +4,14 @@ import { isCompactSnapshot, unpackSnapshot } from '../network/compactSnapshot';
 import { LiveRollback, type SyncReply } from '../network/liveRollback';
 import { encodeBinaryInput, inputIsDue, inputMask, techniqueInputMask, type SentInput } from '../network/binaryInput';
 import { ROOM_PROTOCOL, ROOM_RESUME_MS } from '../network/roomProtocol.mjs';
-import { AdaptiveRenderQuality } from '../engine/renderPerformance';
+import { AdaptiveRenderQuality, onlineRenderSize } from '../engine/renderPerformance';
 import { preloadMatchArt } from '../engine/matchArt';
 import { clearPerformanceSamples, performanceMetricsEnabled, samplePerformance, markOnlinePerformance, recordOnlineFrame, startOnlinePerformance } from '../engine/performanceMetrics';
 import { VictoryShowcase } from './VictoryShowcase';
 import { sound } from '../audio/soundEngine';
 import { useEffect, useRef, useState } from 'react';
 import { Crown, Globe, KeyRound, Swords, Users, X } from 'lucide-react';
-import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS, PIXEL_PRESET_DIMS } from '../config/defaultConfig';
+import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS } from '../config/defaultConfig';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA, type RoomCapacity } from '../data/stages';
 import { PixelRenderer } from '../engine/pixelRenderer';
@@ -490,10 +490,11 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     if (!playing || !seat) return;
     const target = canvas.current;
     if (!target) return;
-    const renderer = new PixelRenderer();
+    const mode = config.video.onlineGraphics ?? 'auto';
+    const renderer = new PixelRenderer(mode !== 'arcade');
     const mobile = document.documentElement.hasAttribute('data-mobile');
     const duel = roomRef.current?.maxPlayers === 2;
-    const quality = new AdaptiveRenderQuality(config.video.adaptiveQuality !== false, mobile ? (duel ? 1 : 2) : 0);
+    const quality = new AdaptiveRenderQuality(mode === 'hd' || config.video.adaptiveQuality !== false, mobile && mode !== 'hd' ? (duel ? 1 : 2) : 0);
     clearPerformanceSamples();
     const stopOnlinePerformance = startOnlinePerformance();
     pendingTouches.current = [];
@@ -521,6 +522,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     let nextPaintAt = performance.now();
     const paintStep = 1000 / 60;
     let previousPaint = 0;
+    let appliedQuality = quality.quality;
+    let dimensions = onlineRenderSize(config.video, mobile, appliedQuality);
     let previousCorrections = 0;
     let previousCheckpoints = 0;
     let wasPredicting = false;
@@ -547,10 +550,11 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         }).catch(error => { pixiUnavailable = true; console.warn('Pixi combat unavailable', error); });
       }
       nextPaintAt += Math.max(1, Math.floor((now - nextPaintAt + 2) / paintStep) + 1) * paintStep;
-      // Misma resolución interna que el modo local: pixel art escalado por CSS, no alta definición.
-      const preset = PIXEL_PRESET_DIMS[config.video.pixelPreset] || PIXEL_PRESET_DIMS.modern;
-      const width = Math.max(1, Math.round(preset.w * quality.quality.scale));
-      const height = Math.max(1, Math.round(preset.h * quality.quality.scale));
+      if (!pixi && appliedQuality !== quality.quality) {
+        appliedQuality = quality.quality;
+        dimensions = onlineRenderSize(config.video, mobile, appliedQuality);
+      }
+      const { width, height } = dimensions;
       if (!pixi && target.width !== width) target.width = width;
       if (!pixi && target.height !== height) target.height = height;
       const span = Math.max(33.33, (buffer.latest.tick - buffer.previous.tick) * 1000 / 60);
@@ -699,7 +703,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     '--arena-night-mix': String(nightMix),
   } as any;
   const localFighter = snapshot?.players.find(player => player.slot === seat?.slot);
-  if (room && seat) return <section data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${crtClass}`} aria-label="Combate en línea">
+  const cleanOnline = (config.video.onlineGraphics ?? 'auto') !== 'arcade';
+  if (room && seat) return <section data-online-clean={playing && cleanOnline || undefined} data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${cleanOnline ? '' : crtClass}`} aria-label="Combate en línea">
     <div className="apex-arena-backdrop" aria-hidden="true" style={backdropStyle} />
     <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} pingMs={pingMs} />
     {performanceMetricsEnabled && playing && <OnlineDiagnostics />}

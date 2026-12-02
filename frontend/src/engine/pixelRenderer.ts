@@ -1993,12 +1993,12 @@ export class PixelRenderer extends LegacyFighterGeometry {
   private camY = 425;
   private camZoom = 1.25;
 
-  constructor() {
+  constructor(private readonly separateBackdrop = false) {
     super();
     this.offCanvas = document.createElement('canvas');
     this.offCanvas.width = this.pxW;
     this.offCanvas.height = this.pxH;
-    const ctx = this.offCanvas.getContext('2d', { alpha: false });
+    const ctx = this.offCanvas.getContext('2d', { alpha: separateBackdrop });
     if (!ctx) throw new Error('2D context unavailable');
     this.offCtx = ctx;
     this.offCtx.imageSmoothingEnabled = false;
@@ -2711,6 +2711,7 @@ export class PixelRenderer extends LegacyFighterGeometry {
     const nightArt = stageArt(world.stage.id, 'night');
     const first = (night === 1 ? nightArt : dayArt) ?? nightArt ?? dayArt;
     if (!first) return false;
+    if (this.separateBackdrop) return true;
     const W = this.pxW;
     const H = this.pxH;
     const drift = (this.camX - 720) * W / 1440 * 0.15;

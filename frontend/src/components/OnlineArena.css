@@ -6,3 +6,14 @@
     object-position: center 65%;
   }
 }
+
+/* Display the original art independently of the Canvas combat resolution. */
+.online-screen.online-match[data-online-clean="true"]:not(:has(.pixi-combat-active)) .apex-arena-backdrop {
+  display: block;
+  filter: none;
+  transform: none;
+}
+
+.online-screen.online-match[data-online-clean="true"]:not(:has(.pixi-combat-active)) .apex-arena-backdrop::after {
+  background: linear-gradient(transparent 40%, #090e1a55);
+}

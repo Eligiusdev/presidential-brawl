@@ -12,6 +12,7 @@ export type GameScreenState =
 export type GameMode = 'versus' | 'campaign' | 'training';
 
 export type PixelResolutionPreset = 'retro' | 'modern' | 'ultra';
+export type OnlineGraphics = 'auto' | 'hd' | 'arcade';
 export type CrtFilterPreset = 'none' | 'scanlines' | 'pvm';
 export type ParticleDensity = 'low' | 'high' | 'extreme';
 export type StageTime = 'cycle' | 'day' | 'night';
@@ -28,6 +29,7 @@ export interface GameConfig {
   video: {
     pixelPreset: PixelResolutionPreset;
     adaptiveQuality?: boolean;
+    onlineGraphics?: OnlineGraphics;
     maxDpr?: 1 | 1.5 | 2;
     stageTime?: StageTime;
     crtFilter: CrtFilterPreset;
