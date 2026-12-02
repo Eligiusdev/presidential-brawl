@@ -45,13 +45,13 @@ Vite sirve la interfaz en el puerto 3000 y reenvía HTTP y WebSocket bajo `/api`
 
 ## Medir rendimiento en un teléfono
 
-Abre el juego con `?perf=1` en la URL. Usa `&perf=1` si ya abriste un enlace de sala. El panel muestra mediana, p95 y cantidad de muestras, en milisegundos. Reinicia la medición entre escenarios.
+Abre el juego con `?perf=1` en la URL. Usa `&perf=1` si ya abriste un enlace de sala. El diagnóstico dentro del combate en línea muestra mediana (p50) y p95 del ping WebSocket, toque → confirmación, intervalo entre estados recibidos y tiempo de cuadro, junto a los FPS típicos. Un guion significa que todavía no hay muestra. El HUD muestra el último ping válido incluso sin el modo diagnóstico. Reinicia la medición entre escenarios.
 
 1. Juega 60 segundos de un duelo local en horizontal. Usa toques breves, cambios de dirección y ataques simultáneos. Anota el intervalo entre cuadros, tiempo de simulación, tiempo de render y toque a cuadro procesado.
 2. Abre o únete a una sala de ocho y repite durante 60 segundos con varias definitivas. Anota el intervalo entre cuadros, tiempo de render, intervalo de snapshots y toque a confirmación del servidor.
 3. Repite con calidad adaptativa desactivada y con la misma densidad máxima en Video. Registra modelo, navegador, red y si el teléfono estaba en modo de ahorro.
 
-El panel mide intervalos internos del navegador y la confirmación del servidor. Para medir el retraso hasta que se ilumina la pantalla, usa una cámara de alta velocidad. Las estadísticas permanecen en esa pestaña.
+El ping WebSocket incluye ida y vuelta y el tiempo de atender el mensaje; no mide solo la conexión. Si el ping se mantiene pero el intervalo entre estados se dispara, revisa la entrega de snapshots o el trabajo del servidor. Si los estados llegan regularmente pero el tiempo de cuadro sube, revisa el renderizado en el móvil. El toque → confirmación incluye el tiempo hasta que el navegador aplica el estado que confirma esa entrada; no mide el retraso hasta que se ilumina la pantalla. Para medir lo último, usa una cámara de alta velocidad. Las estadísticas permanecen en esa pestaña.
 
 ## Vercel
 

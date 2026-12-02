@@ -10,8 +10,8 @@ import { PortraitCanvas } from './PortraitCanvas';
 const pctColor = (pct: number) => (pct >= 140 ? '#ff4d5e' : pct >= 90 ? '#ff8a1e' : '#ffd23f');
 
 /** HUD del combate online con el mismo aspecto que el HUD local (match-hud). */
-export function OnlineMatchHUD({ snap, room, localSlot, crtClass }: {
-  snap: MatchSnapshot | null; room: RoomState; localSlot: number; crtClass?: string;
+export function OnlineMatchHUD({ snap, room, localSlot, pingMs, crtClass }: {
+  snap: MatchSnapshot | null; room: RoomState; localSlot: number; pingMs: number | null; crtClass?: string;
 }) {
   const players = snap?.players ?? [];
   const w = (snap as any)?.world ?? {};
@@ -21,7 +21,6 @@ export function OnlineMatchHUD({ snap, room, localSlot, crtClass }: {
   const hazardName = stage.hazardName ?? '';
   const warning = w.hzPhase === 1 ? `⚠ ${hazardName || 'PELIGRO'}` : null;
   const active = w.hzPhase === 2 ? (stage.hazardMsg || hazardName || 'PELIGRO ACTIVO') : null;
-  const ping = room.players[localSlot]?.ping ?? 0;
   const maxStocks = Math.max(1, Math.min(5, room.stocks ?? 3));
   const leftSlots = room.players.map((p, i) => (p ? -1 : i)).filter(i => i >= 0);
 
@@ -65,7 +64,7 @@ export function OnlineMatchHUD({ snap, room, localSlot, crtClass }: {
       <div className="flex items-center gap-1.5">
         <div className="flex items-center gap-1 rounded-lg border border-[#2c3959] bg-[#0c1224]/88 px-2.5 py-1.5 text-[11px] font-semibold text-[#7dd3fc]">
           <Radio className="h-3.5 w-3.5" />
-          <span className="font-mono-num">{ping} ms</span>
+          <span className="font-mono-num" aria-label={pingMs === null ? "Ping sin medir" : `Ping: ${pingMs} ms`}>{pingMs === null ? '—' : `${pingMs} ms`}</span>
         </div>
       </div>
     </div>

@@ -18,6 +18,8 @@ import { renderMatchState, type MatchSnapshot, type RoomState, type ServerRoomMe
 import { decodeSnapshotFrame } from '../network/protoAdapter';
 import { worldFromRich } from '../sim/wasmWorld';
 import { OnlineMatchHUD } from './OnlineMatchHUD';
+import { OnlineDiagnostics } from './OnlineDiagnostics';
+import { RoomPing } from '../network/roomPing';
 import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
 import { roomInviteUrl, roomSocketUrl, type OnlineIntent } from '../network/roomClient';
 import { getClientId, getPlayerName } from '../network/playerIdentity';
@@ -89,6 +91,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const [recovering, setRecovering] = useState(false);
   const retryUntil = useRef(0);
   const [busy, setBusy] = useState(false);
+  const [pingMs, setPingMs] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<MatchSnapshot | null>(null);
   const publishedHud = useRef<{ snapshot: MatchSnapshot; at: number } | null>(null);
   const roomRef = useRef(room);
@@ -179,6 +182,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     }
     setBusy(true);
     if (manual || !retryUntil.current) setStatus('');
+    setPingMs(null);
     const previous = socket.current;
     const url = new URL(roomSocketUrl());
     if (typeof DecompressionStream !== 'undefined') url.searchParams.set('snapshots', 'gzip1');
@@ -193,9 +197,28 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     socket.current = ws;
     if (previous && previous !== ws) try { previous.close(); } catch {}
     let lastReply = performance.now();
-    let lastPing = 0;
+    const roomPing = new RoomPing();
+    let lastWireSnapshotAt: number | null = null;
+    const arrivals = () => {
+      if (!performanceMetricsEnabled || document.hidden) return;
+      const now = performance.now();
+      if (lastWireSnapshotAt !== null) samplePerformance('wireSnapshot', now - lastWireSnapshotAt);
+      lastWireSnapshotAt = now;
+    };
+    const onVisibility = () => {
+      lastReply = performance.now();
+      if (!document.hidden) return;
+      roomPing.suspend();
+      lastWireSnapshotAt = null;
+      if (socket.current === ws) setPingMs(null);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const stopWatching = () => {
+      clearInterval(watchdog);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
     const watchdog = window.setInterval(() => {
-      if (socket.current !== ws) { clearInterval(watchdog); return; }
+      if (socket.current !== ws) { stopWatching(); return; }
       if (document.hidden) { lastReply = performance.now(); return; }
       const now = performance.now();
       const timeout = currentSeat.current ? 7000 : 30000;
@@ -203,7 +226,10 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         disconnected(4000, 'connection timeout');
         ws.close(4000, 'connection timeout');
       }
-      else if (now - lastPing >= 2500 && send({ type: 'ping' })) lastPing = now;
+      else {
+        setPingMs(roomPing.current(now));
+        roomPing.probe(now, () => send({ type: 'ping' }));
+      }
     }, 1000);
     function incompatibleProtocol() {
       setIncompatible(true);
@@ -217,11 +243,13 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     let queuedSnapshot: MessageEvent | null = null;
     let snapshotEpoch = 0;
     ws.onmessage = event => {
+      if (socket.current !== ws) return;
       if (!(event.data instanceof ArrayBuffer) || !isCompactSnapshot(event.data)) {
         handleMessage(event);
         return;
       }
       lastReply = performance.now();
+      arrivals();
       queuedSnapshot = event;
       if (unpacking) return;
       unpacking = true;
@@ -259,6 +287,15 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         try { data = JSON.parse(String(event.data)); } catch { return; }
       }
       lastReply = performance.now();
+      if (data.type === 'pong') {
+        const ms = roomPing.pong(lastReply);
+        if (ms !== null && !document.hidden) {
+          setPingMs(Math.round(ms));
+          samplePerformance('rtt', ms);
+        }
+        return;
+      }
+      if (data.type === 'snapshot' && wireBytes === undefined) arrivals();
       if (networkStart) {
         const cost = lastReply - networkStart;
         samplePerformance('network', cost);
@@ -379,8 +416,9 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       }
     };
     function disconnected(closeCode: number, reason: string) {
-      clearInterval(watchdog);
+      stopWatching();
       if (socket.current !== ws) return;
+      setPingMs(null);
       socket.current = null;
       setBusy(false);
       clearInput();
@@ -661,7 +699,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const localFighter = snapshot?.players.find(player => player.slot === seat?.slot);
   if (room && seat) return <section data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${crtClass}`} aria-label="Combate en línea">
     <div className="apex-arena-backdrop" aria-hidden="true" style={backdropStyle} />
-    <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} />
+    <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} pingMs={pingMs} />
+    {performanceMetricsEnabled && playing && <OnlineDiagnostics />}
     <div className="online-arena">
       <canvas ref={canvas} className="pixel-canvas block h-full w-full object-contain" aria-label="Arena multijugador" />
       {showTouch && playing && !recovering && !incompatible && <div data-gamepad-ignore className="network-touch"><TouchControls inline techniques={showTechniques} ultReady={(localFighter?.ultCharge ?? 0) >= 100}
