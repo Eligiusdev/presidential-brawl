@@ -1,8 +1,9 @@
 const scope = new URL(self.registration.scope);
 const prefix = `pbrawl-mobile-${scope.pathname}-`;
 const index = new URL('index.html', scope).href;
-const launch = new URL('launch.html', scope).href;
-let activeCache;
+// Vite embeds the actual release. An older installed registration may still
+// fetch this code at sw.js?v=OLD; that URL must not dictate the new shell.
+const buildVersion = '';
 let activeKey;
 
 async function isGamePage(response) {
@@ -10,12 +11,10 @@ async function isGamePage(response) {
   return (await response.clone().text()).includes('<meta name="pbrawl-app" content="1"');
 }
 
+function shellKeys() { return caches.keys().then(keys => keys.filter(key => key.startsWith(prefix))); }
+
 async function shellCache() {
-  if (activeCache) return activeCache;
-  const version = new URL(self.location.href).searchParams.get('v');
-  if (version) return caches.open(prefix + version);
-  const keys = await caches.keys();
-  const key = keys.filter(name => name.startsWith(prefix)).at(-1);
+  const key = buildVersion ? prefix + buildVersion : activeKey ?? (await shellKeys()).at(-1);
   return key ? caches.open(key) : undefined;
 }
 
@@ -23,37 +22,88 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const response = await fetch(new URL('pwa-shell.json', scope), { cache: 'reload' });
     if (!response.ok) throw new Error('Game shell unavailable');
-    const { version, files } = await response.json();
-    const expected = new URL(self.location.href).searchParams.get('v');
+    const { version, files, optionalArt = [] } = await response.json();
     if (!version || !Array.isArray(files)) throw new Error('Invalid game shell');
-    if (expected && version !== expected) throw new Error('Incomplete game release');
-    activeKey = prefix + version;
-    const cache = await caches.open(activeKey);
+    if (buildVersion && version !== buildVersion) throw new Error('Incomplete game release');
+    const key = prefix + version;
     const request = file => new Request(new URL(file, scope), { cache: 'reload' });
     const page = await fetch(request('index.html'));
     if (!await isGamePage(page)) throw new Error('Pages has not published the game entry point');
     const html = await page.clone().text();
-    if (!files.some(file => file.endsWith('.js') && file.startsWith('assets/') && html.includes(file))) {
+    const code = files.filter(file => file.startsWith('assets/') && /\.(js|css)$/.test(file));
+    if (!code.some(file => file.endsWith('.js') && html.includes(file))) {
       throw new Error('The game entry point belongs to another release');
     }
-    await cache.addAll(files.filter(file => file.startsWith('assets/') && /\.(js|css)$/.test(file)).map(request));
+    const cache = await caches.open(key);
+    const hits = await Promise.all(code.map(async file => {
+      const req = request(file);
+      const res = await fetch(req);
+      if (!res.ok || res.headers.get('content-type')?.includes('text/html')) {
+        throw new Error('Incomplete game assets');
+      }
+      return [req, res];
+    }));
+    await Promise.all(hits.map(([req, res]) => cache.put(req, res)));
     await cache.put(index, page);
-    await cache.add(request('launch.html'));
-    activeCache = cache;
-    await Promise.allSettled(files.filter(file => file.startsWith('sim/')).map(file =>
+    const optional = [...files.filter(file => file.startsWith('sim/')), ...optionalArt];
+    await Promise.allSettled(optional.map(file =>
       cache.add(new Request(new URL(file, scope), { cache: 'reload', signal: AbortSignal.timeout(6000) }))));
+    activeKey = key;
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    if (activeKey) {
-      const keys = await caches.keys();
-      await Promise.all(keys.filter(key => key.startsWith(prefix) && key !== activeKey).map(key => caches.delete(key)));
+    const current = buildVersion ? prefix + buildVersion : activeKey;
+    if (current) {
+      const older = (await shellKeys()).filter(key => key !== current);
+      // Keep one previous release so tabs already open can load their hashed chunks.
+      await Promise.all(older.slice(0, -1).map(key => caches.delete(key)));
     }
     await self.clients.claim();
   })());
 });
+
+function retryPage() {
+  return new Response(
+    '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PBrawl</title><body style="margin:2rem;background:#10131c;color:white;font:1rem system-ui"><h1>PBrawl</h1><p>Conéctate a Internet para descargar el juego.</p><a style="color:#ffdc65" href="">Reintentar</a></body></html>',
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+  );
+}
+
+async function navigate(request) {
+  try {
+    const response = await fetch(request, { cache: 'no-cache', signal: AbortSignal.timeout(3500) });
+    // When the branch publisher temporarily serves documentation/404, use the
+    // last complete release. This includes all legacy installed launch URLs.
+    if (await isGamePage(response)) return response;
+  } catch { /* Use cached shell. */ }
+  const cached = await shellCache().then(cache => cache?.match(index)).catch(() => undefined);
+  return await isGamePage(cached) ? cached : retryPage();
+}
+
+async function asset(request, path) {
+  const cache = await shellCache().catch(() => undefined);
+  const cached = await cache?.match(request, { ignoreVary: true });
+  if (cached) return cached;
+  // Never search earlier releases for mutable art at shared URLs.
+  if (/^assets\/[^/]+-[\w-]{8}\.(?:js|css)$/.test(path)) {
+    const keys = await shellKeys().catch(() => []);
+    const current = buildVersion ? prefix + buildVersion : activeKey;
+    for (const key of keys.reverse()) {
+      if (key === current) continue;
+      const prior = await caches.open(key).then(c => c.match(request, { ignoreVary: true })).catch(() => undefined);
+      if (prior) return prior;
+    }
+  }
+  const response = await fetch(request, { cache: 'no-cache' });
+  const type = response.headers.get('content-type') ?? '';
+  if (cache && response.ok && !type.includes('text/html')) {
+    try { await cache.put(request, response.clone()); } catch { /* storage unavailable */ }
+  }
+  return response;
+}
 
 self.addEventListener('fetch', event => {
   const request = event.request;
@@ -62,39 +112,9 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(scope.pathname.length);
   if (path.startsWith('api/') || path === 'api' || path === 'pwa-shell.json') return;
   if (request.mode === 'navigate') {
-    if (path === 'launch.html') {
-      event.respondWith((async () => {
-        const cached = await shellCache().then(cache => cache?.match(launch)).catch(() => undefined);
-        if (cached) return cached;
-        return fetch(request);
-      })());
-      return;
-    }
-    if (/\.[a-z0-9]+$/i.test(path) && path !== 'index.html') return;
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request, { cache: 'no-cache', signal: AbortSignal.timeout(3500) });
-        if (await isGamePage(response)) return response;
-      } catch { /* Use the saved application shell. */ }
-      const cached = await shellCache().then(cache => cache?.match(index)).catch(() => undefined);
-      if (await isGamePage(cached)) return cached;
-      return new Response(
-        '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PBrawl</title><body style="margin:2rem;background:#10131c;color:white;font:1rem system-ui"><h1>PBrawl</h1><p>Conéctate a Internet para descargar el juego.</p><a style="color:#ffdc65" href="">Reintentar</a></body></html>',
-        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-      );
-    })());
+    if (/\.[a-z0-9]+$/i.test(path) && path !== 'index.html' && path !== 'launch.html') return;
+    event.respondWith(navigate(request));
     return;
   }
-  if (!path.startsWith('assets/') && !path.startsWith('sim/')) return;
-  event.respondWith((async () => {
-    const cache = await shellCache();
-    const cached = await cache?.match(request, { ignoreVary: true });
-    if (cached) return cached;
-    const response = await fetch(request);
-    const type = response.headers.get('content-type') ?? '';
-    if (cache && response.ok && !type.includes('text/html')) {
-      try { await cache.put(request, response.clone()); } catch { /* storage unavailable */ }
-    }
-    return response;
-  })());
+  if (path.startsWith('assets/') || path.startsWith('sim/')) event.respondWith(asset(request, path));
 });

@@ -1,7 +1,7 @@
 import { GameFullscreenButton } from './GameFullscreenButton';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Download, Eye, Settings, Swords } from 'lucide-react';
-import { stageArtUrl } from '../engine/stageAtmosphere';
+import { titleBackdropUrl } from './titleBackdrop';
 import { useInstallMobileGame } from '../input/useInstallMobileGame';
 import { sound } from '../audio/soundEngine';
 
@@ -65,7 +65,7 @@ export function TitleScreen({ onOpenCombat, onOpenGallery, onOpenConfig }: Title
   return (
     <div
       className="apex-menu apex-title absolute inset-0 z-20 flex flex-col overflow-y-auto p-6 sm:p-12"
-      style={{ '--apex-cover': `url("${stageArtUrl('narino', 'night')}")` } as CSSProperties}
+      style={{ '--apex-cover': `url("${titleBackdropUrl()}")` } as CSSProperties}
       aria-label="Pantalla de título"
     >
       <dialog ref={installHelp} aria-labelledby="pwa-install-heading"

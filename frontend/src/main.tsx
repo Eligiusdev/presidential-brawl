@@ -5,7 +5,7 @@ import './index.css';
 import { installDesignViewport } from './ui/designViewport';
 
 const appRoot = import.meta.env.BASE_URL;
-if (location.pathname === `${appRoot}index.html`) {
+if (location.pathname === `${appRoot}index.html` || location.pathname === `${appRoot}launch.html`) {
   history.replaceState(history.state, '', appRoot + location.search + location.hash);
 }
 
@@ -18,8 +18,7 @@ createRoot(document.getElementById('root')!).render(
 );
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const version = import.meta.env.VITE_WASM_VERSION;
-  const worker = `${import.meta.env.BASE_URL}sw.js${version ? `?v=${encodeURIComponent(version)}` : ''}`;
+  const worker = `${appRoot}sw.js`;
   void navigator.serviceWorker.register(worker, { updateViaCache: 'none' })
     .catch(error => console.warn('PWA installation unavailable', error));
 }

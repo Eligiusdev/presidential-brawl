@@ -14,9 +14,18 @@ export default defineConfig(() => {
         name: 'mobile-beta-offline-shell',
         apply: 'build',
         generateBundle(_, output) {
+          const worker = fs.readFileSync(path.resolve(import.meta.dirname, 'public/sw.js'), 'utf8');
+          const backdrop = 'assets/stages/narino-night.webp';
+          const artRevision = createHash('sha256')
+            .update(fs.readFileSync(path.resolve(import.meta.dirname, 'public', backdrop))).digest('hex').slice(0, 12);
           const code = Object.keys(output).filter(file => /\.(?:js|css)$/.test(file)).sort();
           const version = process.env.VITE_WASM_VERSION ??
-            createHash('sha256').update(code.join('\n')).digest('hex').slice(0, 16);
+            createHash('sha256').update(code.join('\n')).update(worker).digest('hex').slice(0, 16);
+          this.emitFile({
+            type: 'asset',
+            fileName: 'sw.js',
+            source: worker.replace("const buildVersion = '';", `const buildVersion = ${JSON.stringify(version)};`),
+          });
           const wasm = process.env.VITE_WASM_VERSION ? '?v=' + encodeURIComponent(version) : '';
           this.emitFile({
             type: 'asset',
@@ -26,8 +35,16 @@ export default defineConfig(() => {
               files: ['index.html', 'launch.html', 'manifest.json', 'app-icon-192.png', 'app-icon-512.png',
                  'apple-touch-icon.png',
                 'sim/wasm_exec.js' + wasm, 'sim/sim.wasm' + wasm, ...code],
+              optionalArt: [`${backdrop}?art=${artRevision}`],
             }),
           });
+        },
+        closeBundle(error) {
+          if (error) return;
+          // Existing installed icons may still point to launch.html. Give them
+          // the same compiled app instead of making them follow a redirect.
+          const dist = path.resolve(import.meta.dirname, 'dist');
+          fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, 'launch.html'));
         },
       },
       {
