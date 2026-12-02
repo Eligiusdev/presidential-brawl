@@ -3,6 +3,7 @@ import { clearPerformanceSamples, performanceSummary, onlinePerformanceSummary }
 
 const labels = {
   bridge: 'Puente Wasm y escena', bridgeFallback: 'Escena desde servidor', pixiDraw: 'Dibujo PixiJS', pixiFrame: 'Intervalo del ticker PixiJS',
+  rtt: 'Ping WebSocket', wireSnapshot: 'Intervalo entre estados recibidos',
   frame: 'Intervalo entre cuadros', render: 'CPU de render', simulation: 'CPU de simulación',
   touch: 'Toque a cuadro procesado', ack: 'Toque a confirmación del servidor', snapshot: 'Intervalo de snapshots', rollback: 'Predicción y rollback', unpack: 'Descompresión y entrega', network: 'Decodificación de mensajes de red',
 } as const;

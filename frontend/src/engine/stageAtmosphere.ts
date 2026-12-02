@@ -18,7 +18,8 @@ export function stageNightMix(time: StageTime | undefined, frame: number, starts
 }
 
 export function stageArtUrl(id: string, time: 'day' | 'night') {
-  return `${import.meta.env?.BASE_URL ?? '/'}assets/stages/${id}-${time}.webp`;
+  const ext = id.startsWith('cumbre-beta-') ? 'svg' : 'webp';
+  return `${import.meta.env?.BASE_URL ?? '/'}assets/stages/${id}-${time}.${ext}`;
 }
 
 // Shared by the simulation and renderer so a telegraph marks the actual hazard.

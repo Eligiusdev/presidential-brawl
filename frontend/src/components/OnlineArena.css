@@ -1,0 +1,8 @@
+/* The optional WebGL duel uses the same viewport crop as local Versus. Group
+   rooms keep the full framed arena when WebGL is selected for diagnostics. */
+@media (orientation: landscape) {
+  html[data-mobile] .online-screen.online-match .online-arena[data-duel] > canvas[data-renderer="pixi"] {
+    object-fit: cover;
+    object-position: center 65%;
+  }
+}

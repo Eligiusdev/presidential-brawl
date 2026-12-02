@@ -1,6 +1,8 @@
 type Sample = 'rtt' | 'wireSnapshot' | 'frame' | 'render' | 'simulation' | 'touch' | 'ack' | 'snapshot' | 'rollback' | 'network' | 'unpack' | 'bridge' | 'bridgeFallback' | 'pixiDraw' | 'pixiFrame';
-const enabled = typeof location !== 'undefined' && new URLSearchParams(location.search).get('perf') === '1';
+const params = typeof location === 'undefined' ? undefined : new URLSearchParams(location.search);
+const enabled = params?.get('perf') === '1';
 export const performanceMetricsEnabled = enabled;
+export const performanceDetailsEnabled = enabled && params?.get('perfDetail') === '1';
 const samples = new Map<Sample, number[]>();
 
 export function samplePerformance(kind: Sample, ms: number) {

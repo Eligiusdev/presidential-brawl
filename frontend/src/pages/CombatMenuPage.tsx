@@ -19,6 +19,7 @@ export function CombatMenuPage() {
     { id: 'tag', label: 'Duelo 3v3', sub: 'Equipos con relevos y asistencias', icon: Swords, action: () => navigate('/tag') },
     { id: 'training', label: 'Entrenamiento', sub: 'Practica tus movimientos', icon: Dumbbell, action: () => { g.setCampaignSelection(false); g.setTrainingSelection('training'); g.setScreen('SELECT'); } },
     { id: 'tutorial', label: 'Tutorial', sub: 'Aprende a moverte y atacar', icon: Crosshair, action: () => { g.setCampaignSelection(false); g.setTrainingSelection('tutorial'); g.setScreen('SELECT'); } },
+    { id: 'beta', label: 'Cumbre Ficticia · Beta', sub: '8 luchadores originales · prueba local', icon: Swords, action: () => navigate('/beta') },
     { id: 'local', label: 'Combate local', sub: '1P · 2P en el mismo dispositivo', icon: Swords, action: () => { g.setCampaignSelection(false); g.setScreen('SELECT'); } },
   ], [g, navigate]);
 

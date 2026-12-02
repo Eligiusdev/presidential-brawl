@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { GameProvider } from './game/GameContext';
 import { GameLayout } from './game/GameLayout';
@@ -12,6 +13,8 @@ import { ReplayPage } from './pages/ReplayPage';
 import { ResultPage } from './pages/ResultPage';
 import { ConfigPage } from './pages/ConfigPage';
 
+const CumbreBetaPage = lazy(() => import('./pages/CumbreBetaPage'));
+
 export default function App() {
   return (
     <GameProvider>
@@ -20,6 +23,7 @@ export default function App() {
           <Route index element={<TitlePage />} />
           <Route path="combat" element={<CombatMenuPage />} />
           <Route path="tag" element={<TagDuelPage />} />
+          <Route path="beta" element={<Suspense fallback={<span role="status">Cargando la Cumbre…</span>}><CumbreBetaPage /></Suspense>} />
           <Route path="online" element={<OnlinePage />} />
           <Route path="gallery" element={<GalleryPage />} />
           <Route path="visualizar" element={<Navigate to="/gallery" replace />} />
