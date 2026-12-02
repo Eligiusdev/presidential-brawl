@@ -388,6 +388,12 @@ func (m *Match) Step(inputs [][]string) uint32 {
 	m.Hitboxes = nil
 	m.GravityFactor = 1
 	m.updateStageHazards()
+	for _, ultimate := range m.UltEffects {
+		if hasFlag(ultimate, "gravity") && ultimate.T < ultimate.Dur && m.Fighters[ultimate.F].Dead <= 0 {
+			m.GravityFactor = .5
+			break
+		}
+	}
 
 	parsed := make([]Input, len(m.Fighters))
 	for i, fighter := range m.Fighters {

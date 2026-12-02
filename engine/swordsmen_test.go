@@ -30,6 +30,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"sheinbaum", "spawnProjectile", "beam", "clear"},
 		{"noboa", "spawnProjectile", "ground", ""},
 		{"duque", "spawnProjectile", "slash", "launch"},
+		{"lincoln", "spawnZone", "ground", "launch"},
+		{"trump", "arenaEffect", "block", ""},
+		{"eisenhower", "spawnProjectile", "orb", ""},
+		{"fdr", "spawnProjectile", "block", "clear"},
+		{"kennedy", "arenaEffect", "ring", "gravity"},
+		{"teddy", "spawnZone", "beam", "launch"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -96,5 +102,22 @@ func TestBukeleDetonationWaitsAtMarkedPoint(t *testing.T) {
 	m.advanceSpecialized(u, f, rival)
 	if !u.Specialized.Active || rival.Pct <= 0 || u.Specialized.Point.X != u.Specialized.Origin.X || u.Specialized.Point.Y != u.Specialized.Origin.Y {
 		t.Fatal("detonation failed to strike after the delay at the marked point")
+	}
+}
+
+func TestKennedyGravityEndsWithUltimate(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"kennedy", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	m.Step(nil)
+	if m.GravityFactor != .5 {
+		t.Fatal("expected lunar gravity during the descent")
+	}
+	m.UltEffects[0].T = m.UltEffects[0].Dur
+	m.Step(nil)
+	if m.GravityFactor != 1 {
+		t.Fatal("expected normal gravity after the descent")
 	}
 }
