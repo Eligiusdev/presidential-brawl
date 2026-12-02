@@ -25,6 +25,8 @@ export type PlayerAction = 'left' | 'right' | 'jump' | 'down' | 'light' | 'heavy
 export type KeyBindings = Record<PlayerAction, string[]>;
 export type GamepadBindings = Record<PlayerAction, number[]>;
 
+export type TouchPlacement = { x: number; y: number; scale?: number };
+
 export interface GameConfig {
   video: {
     pixelPreset: PixelResolutionPreset;
@@ -63,7 +65,9 @@ export interface GameConfig {
     touchMovement?: 'buttons' | 'joystick';
     touchScale: number;
     touchLayout?: Partial<Record<'light' | 'heavy' | 'dash' | 'ult' | 'reload', { x: number; y: number; scale?: number }>>;
-    touchJoystick?: { x: number; y: number; scale?: number };
+    touchJoystick?: TouchPlacement;
+    /** Optional: older profiles and reset use the edge-anchored cruceta. */
+    touchDpad?: TouchPlacement;
     gamepadVibration: boolean;
     gamepadBindings: GamepadBindings;
     gamepadDeadzone: number;

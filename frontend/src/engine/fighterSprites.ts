@@ -2,11 +2,11 @@ import type { PresidentData } from '../types/game';
 import type { RenderFighterState } from './pixelRenderer';
 
 type ClipName = 'guard' | 'walk' | 'jump' | 'fall' | 'land' | 'crouch' | 'jab' | 'slash' |
-  'aim' | 'fire' | 'magazine' | 'launcher' | 'rocketFire' | 'load' | 'case' | 'up' | 'down' | 'rage' | 'ultimate' | 'hurt' | 'defeat' | 'victory';
+  'dash' | 'aim' | 'fire' | 'magazine' | 'launcher' | 'rocketFire' | 'load' | 'case' | 'up' | 'down' | 'rage' | 'ultimate' | 'hurt' | 'defeat' | 'victory';
 type Pose = { region: [number, number, number, number]; anchor: [number, number]; scale: number };
 type Clip = { loop: boolean; frames: { pose: string; ticks: number }[] };
 type EquipmentSheet = { image: string; authored?: boolean; regions: Record<string, Pose['region']> };
-type Manifest = { equipment?: EquipmentSheet; equipmentOverlay?: boolean; image: string; portrait: string; poses: Record<string, Pose>; animations: Record<ClipName, Clip> };
+type Manifest = { sequencedAttacks?: boolean; equipment?: EquipmentSheet; equipmentOverlay?: boolean; image: string; portrait: string; poses: Record<string, Pose>; animations: Record<Exclude<ClipName, 'dash'>, Clip> & { dash?: Clip } };
 type Art = { atlas: HTMLImageElement; portrait?: HTMLImageElement; equipment?: HTMLImageElement;
   equipmentPending?: boolean; equipmentRetryAt?: number; meta: Manifest; path: string };
 type Entry = { thumbnail?: HTMLImageElement; ready?: Art; loading: Promise<void>; used: number; retryAt?: number };
@@ -38,7 +38,8 @@ export function fighterArtPath(d: PresidentData) {
 export const fighterSelectionPath = fighterArtPath;
 
 export function fighterAsset(path: string, file: string) {
-  return `${path}${file}?art=2`;
+  const focusedAtlas = /\/(xijinping|kimjongun)\/$/.test(path) && (file === 'atlas.json' || file === 'atlas-anime.webp');
+  return path + file + (focusedAtlas ? '?art=3' : '?art=2');
 }
 
 function image(url: string): Promise<HTMLImageElement> {
@@ -108,7 +109,7 @@ export function frameAt(clip: Clip, tick: number) {
   return clip.frames[clip.frames.length - 1].pose;
 }
 
-export function spriteAction(f: Pick<RenderFighterState, 'winning' | 'winT' | 'stun' | 'maxStun' | 'pickupT' | 'wpn' | 'shootRecoil' | 'wk' | 'reloadT' | 'reloadDur' | 'atk' | 'on' | 'vy' | 'jumpTick' | 'landT' | 'crouch' | 'vx' | 'dashT'>, tick: number): [ClipName, number] {
+export function spriteAction(f: Pick<RenderFighterState, 'winning' | 'winT' | 'stun' | 'maxStun' | 'pickupT' | 'wpn' | 'shootRecoil' | 'wk' | 'reloadT' | 'reloadDur' | 'atk' | 'on' | 'vy' | 'jumpTick' | 'landT' | 'crouch' | 'vx' | 'dashT'>, tick: number, hasDash = false): [ClipName, number] {
   if (f.winning) return ['victory', f.winT ?? 0];
   if (f.stun > 0) return ['hurt', Math.max(0, (f.maxStun ?? 14) - f.stun)];
   if (f.pickupT) return f.pickupT > 6 ? ['crouch', 0] : ['land', 14 - f.pickupT];
@@ -133,6 +134,7 @@ export function spriteAction(f: Pick<RenderFighterState, 'winning' | 'winT' | 's
     if (spec.moveKind === 'upSpec') return ['up', t];
     return [spec.k === 'h' || (!spec.individual && spec.moveKind !== 'jab') ? 'slash' : 'jab', t];
   }
+  if (hasDash && f.dashT > 0) return ['dash', Math.max(0, 12 - f.dashT)];
   if (!f.on) {
     if (f.vy < 0) return ['jump', Math.max(0, tick - (f.jumpTick ?? (tick - 7)))];
     return ['fall', Math.min(12, Math.abs(f.vy))];
@@ -182,7 +184,7 @@ function combatMotion(f: RenderFighterState, clip: ClipName, frame: number, tick
     ? [startup + 1, activeEnd] : undefined);
   if (impact) {
     // The visible strike uses the same simulation tick as the contact box.
-    const pose = candidates.find(name => meta.poses[name]);
+    const pose = meta.sequencedAttacks ? undefined : candidates.find(name => meta.poses[name]);
     const release = 1 - (t - impact[0]) / Math.max(1, impact[1] - impact[0] + 1);
     return { pose, lean: (clip === 'up' ? -.09 : .16) * (.45 + .55 * release),
       stretch: 1 + (clip === 'down' ? -.06 : .09) * release, lift: 0 };
@@ -254,7 +256,7 @@ const equipmentClips: Partial<Record<ClipName, ClipName>> = {
 export function paintCombatSprite(ctx: CanvasRenderingContext2D, f: RenderFighterState, tick: number, scale: number) {
   const art = entry(f.d)?.ready;
   if (!art) return { drawn: false, equipment: false };
-  const [requested, frame] = spriteAction(f, tick);
+  const [requested, frame] = spriteAction(f, tick, Boolean(art.meta.animations.dash));
   let clip = art.meta.animations[requested] ? requested : requested === 'rage' ? 'slash' : equipmentClips[requested] ?? 'guard';
   let motion = combatMotion(f, clip, frame, tick, art.meta);
   if (art.meta.equipment?.authored && f.wpn > 0 && !f.winning && !f.stun && (f.wk === 'mg' || f.wk === 'rocket')) {

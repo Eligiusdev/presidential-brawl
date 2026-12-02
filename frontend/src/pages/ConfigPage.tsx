@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, ArrowUp, Crown, Crosshair, Gamepad, Gamepad2, Globe, Monitor, RotateCcw, Settings, Swords, Volume2, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { directionButtons } from '../components/TouchControls';
+import { DEFAULT_DPAD_PREVIEW, DPAD_MAX_SCALE, DPAD_MIN_SCALE, dpadPlacementStyle, touchPositionAt } from '../input/touchDpadLayout';
 import { sound } from '../audio/soundEngine';
 import { ACTION_LABELS, DEFAULT_CONFIG, DEFAULT_GAMEPAD_BINDINGS, DEFAULT_P1_KEYS, DEFAULT_P2_KEYS, formatKeyCode, PAD_BUTTON_LABELS, PIXEL_PRESET_DIMS } from '../config/defaultConfig';
 import { useGame } from '../game/GameContext';
 import { getClientId, getPlayerName, setPlayerName } from '../network/playerIdentity';
-import type { CrtFilterPreset, GameConfig, ParticleDensity, PixelResolutionPreset, PlayerAction, TouchMode } from '../types/game';
+import type { CrtFilterPreset, GameConfig, ParticleDensity, PixelResolutionPreset, PlayerAction, TouchMode, TouchPlacement } from '../types/game';
 
 type ConfigTab = 'video' | 'controls' | 'gamepad' | 'online' | 'audio';
 
@@ -233,7 +235,7 @@ export function ConfigPage() {
                 <div className="rounded-lg border border-[#2a3a55] bg-[#0d1524] p-4 flex items-center justify-between gap-4 flex-wrap">
                   <div>
                     <div className="text-sm font-semibold text-white">Editor de diseño táctil</div>
-                    <div className="text-xs text-[#94a3b8]">Personaliza el joystick y sus botones de acción.</div>
+                    <div className="text-xs text-[#94a3b8]">Personaliza la cruceta o el joystick y los botones de acción.</div>
                   </div>
                   <button type="button" className="console-btn console-btn-primary" onClick={() => { sound.uiConfirm(); setTouchEditor(true); }}>Editar pantalla completa</button>
                 </div>
@@ -342,10 +344,17 @@ export function ConfigPage() {
         scale={config.controls.touchScale ?? 1}
         layout={config.controls.touchLayout}
         joystick={config.controls.touchJoystick}
+        dpad={config.controls.touchDpad}
+        movement={config.controls.touchMovement ?? 'buttons'}
+        onMovementChange={movement => updateControls('touchMovement', movement)}
+        onDpadChange={touchDpad => updateConfig({ ...config, controls: { ...config.controls, touchDpad } })}
         onChange={(touchLayout) => updateControls('touchLayout', touchLayout)}
         onJoystickChange={(j) => updateControls('touchJoystick', j)}
         onScaleChange={(s) => updateControls('touchScale', s)}
-        onReset={() => { updateControls('touchLayout', structuredClone(DEFAULT_CONFIG.controls.touchLayout)); updateControls('touchJoystick', { x: 18, y: 22, scale: 1 }); updateControls('touchScale', 1); }}
+        onReset={() => updateConfig({ ...config, controls: { ...config.controls,
+          touchLayout: structuredClone(DEFAULT_CONFIG.controls.touchLayout),
+          touchJoystick: structuredClone(DEFAULT_CONFIG.controls.touchJoystick), touchDpad: undefined, touchScale: 1,
+        } })}
         onClose={() => { sound.uiClick(); setTouchEditor(false); }}
       />}
     </section>
@@ -359,7 +368,7 @@ function SectionTitle({ children }: { children: string }) {
 function SliderField({ label, value, min, max, step, format, onChange }: { label: string; value: number; min: number; max: number; step: number; format: (v:number)=>string; onChange: (v:number)=>void }) {
   return <div>
     <div className="mb-2 flex justify-between text-xs font-semibold uppercase tracking-wider text-[#cbd5e1]"><span>{label}</span><span className="font-mono-num text-[#ffcc33]">{format(value)}</span></div>
-    <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(parseFloat(e.target.value))} className="w-full accent-[#ffcc33]" />
+    <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={e => onChange(parseFloat(e.target.value))} className="w-full accent-[#ffcc33]" />
   </div>;
 }
 
@@ -514,51 +523,49 @@ function KeyboardPreview({ bindings }: { bindings: Record<PlayerAction, string[]
 }
 
 
-function TouchLayoutEditor({ scale, layout, joystick, onChange, onJoystickChange, onScaleChange, onReset, onClose }: {
+function TouchLayoutEditor({
+  scale, layout, joystick, dpad, movement, onChange, onJoystickChange, onDpadChange,
+  onMovementChange, onScaleChange, onReset, onClose,
+}: {
   scale: number;
   layout?: TouchLayout;
-  joystick?: { x: number; y: number; scale?: number };
+  joystick?: TouchPlacement;
+  dpad?: TouchPlacement;
+  movement: 'buttons' | 'joystick';
   onChange: (l: TouchLayout) => void;
-  onJoystickChange: (j: { x: number; y: number; scale?: number }) => void;
+  onJoystickChange: (p: TouchPlacement) => void;
+  onDpadChange: (p: TouchPlacement) => void;
+  onMovementChange: (movement: 'buttons' | 'joystick') => void;
   onScaleChange: (s: number) => void;
   onReset: () => void;
   onClose: () => void;
 }) {
-  const areaRef = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<{ key: TouchBtnKey | 'joystick'; id: number } | null>(null);
-  const layoutRef = useRef<TouchLayout>({});
-  const joystickRef = useRef<{ x: number; y: number; scale?: number }>({ x: 18, y: 22, scale: 1 });
-  const [selected, setSelected] = useState<TouchBtnKey | 'joystick'>('joystick');
-  const merged: Record<TouchBtnKey, { x: number; y: number; scale?: number }> = { ...DEFAULT_TOUCH_LAYOUT, ...(layout || {}) } as any;
-  const joy = { x: 18, y: 22, scale: 1, ...(joystick || {}) };
-  layoutRef.current = merged;
-  joystickRef.current = joy;
-
-  useEffect(() => {
-    const move = (e: PointerEvent) => {
-      const d = drag.current;
-      if (!d || e.pointerId !== d.id) return;
-      if (d.key === 'joystick') {
-        const area = areaRef.current; if (!area) return;
-        const r = area.getBoundingClientRect();
-        const x = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
-        const y = Math.max(0, Math.min(100, (1 - (e.clientY - r.top) / r.height) * 100));
-        onJoystickChange({ ...joystickRef.current, x: Math.round(x), y: Math.round(y) });
-      } else {
-        const box = areaRef.current; if (!box) return;
-        const r = box.getBoundingClientRect();
-        const x = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
-        const y = Math.max(0, Math.min(100, (1 - (e.clientY - r.top) / r.height) * 100));
-        onChange({ ...layoutRef.current, [d.key]: { ...layoutRef.current[d.key], x: Math.round(x), y: Math.round(y) } });
-      }
-    };
-    const up = (e: PointerEvent) => { if (drag.current?.id === e.pointerId) drag.current = null; };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
-  }, [onChange, onJoystickChange]);
-
+  type Target = TouchBtnKey | 'joystick' | 'dpad';
+  const areaRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ key: Target; id: number; dx: number; dy: number } | null>(null);
+  const [selected, setSelected] = useState<Target>(movement === 'buttons' ? 'dpad' : 'joystick');
+  const merged: Record<TouchBtnKey, TouchPlacement> = { ...DEFAULT_TOUCH_LAYOUT, ...layout };
+  const joy = { x: 18, y: 22, scale: 1, ...joystick };
+  const pad = { ...DEFAULT_DPAD_PREVIEW, ...dpad };
+  const usingPad = movement === 'buttons';
+  const startDrag = (e: ReactPointerEvent<HTMLElement>, key: Target) => {
+    if (e.button !== 0 || drag.current) return;
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { key, id: e.pointerId, dx: e.clientX - rect.left - rect.width / 2, dy: e.clientY - rect.top - rect.height / 2 };
+    setSelected(key);
+  };
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const area = areaRef.current;
+    if (!area || !d || d.id !== e.pointerId) return;
+    const pos = touchPositionAt(e.clientX - d.dx, e.clientY - d.dy, area.getBoundingClientRect());
+    if (d.key === 'dpad') onDpadChange({ ...pad, ...pos });
+    else if (d.key === 'joystick') onJoystickChange({ ...joy, ...pos });
+    else onChange({ ...merged, [d.key]: { ...merged[d.key], ...pos } });
+  };
+  const endDrag = (e: ReactPointerEvent) => { if (drag.current?.id === e.pointerId) drag.current = null; };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -573,15 +580,17 @@ function TouchLayoutEditor({ scale, layout, joystick, onChange, onJoystickChange
     { k: 'reload', label: 'Recargar', icon: RotateCcw },
   ];
   const selectedIsJoy = selected === 'joystick';
-  const selectedDef = selectedIsJoy ? { label: 'Joystick', icon: Gamepad2 } : items.find(i => i.k === selected)!;
-  const selectedScale = selectedIsJoy ? (joy.scale ?? 1) : (merged[selected as TouchBtnKey]?.scale ?? 1);
+  const selectedIsPad = selected === 'dpad';
+  const selectedDef = selectedIsPad ? { label: 'Cruceta', icon: Gamepad2 } :
+    selectedIsJoy ? { label: 'Joystick', icon: Gamepad2 } : items.find(i => i.k === selected)!;
+  const selectedScale = selectedIsPad ? pad.scale ?? 1 : selectedIsJoy ? joy.scale : merged[selected as TouchBtnKey]?.scale ?? 1;
 
   return (
-    <div className="fixed inset-0 z-[120] bg-[#060b14]/96 text-white flex flex-col">
+    <div className="touch-editor fixed inset-0 z-[120] bg-[#060b14]/96 text-white flex flex-col" role="dialog" aria-modal="true" aria-label="Editar controles táctiles">
       <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#24324a] bg-[#0c1424]">
         <div>
           <div className="font-display text-lg font-bold text-[#ffcc33]">Editar controles táctiles</div>
-          <div className="text-xs text-[#94a3b8]">Arrastra joystick y botones. Selecciona uno para cambiar su tamaño.</div>
+          <div className="text-xs text-[#94a3b8]">Arrastra el control de movimiento. Ajusta su tamaño en el panel.</div>
         </div>
         <div className="flex gap-2">
           <button type="button" className="console-btn" onClick={onReset}><RotateCcw className="h-4 w-4" />Restablecer</button>
@@ -589,15 +598,25 @@ function TouchLayoutEditor({ scale, layout, joystick, onChange, onJoystickChange
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 grid md:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="relative min-h-0 p-3 md:p-5">
-          <div ref={areaRef} className="relative w-full h-full min-h-[320px] rounded-xl border border-[#2a3a55] bg-[radial-gradient(ellipse_at_center,#18263f_0%,#0b1220_70%)] overflow-hidden" style={{ touchAction: 'none' }}>
+      <div className="touch-editor-body flex-1 min-h-0">
+        <div className="relative min-h-0 p-2 sm:p-3">
+          <div ref={areaRef} className="touch-editor-preview relative w-full h-full rounded-xl border border-[#2a3a55] bg-[radial-gradient(ellipse_at_center,#18263f_0%,#0b1220_70%)] overflow-hidden"
+            onPointerMove={move} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
+            style={{ touchAction: 'none', '--touch-scale': scale } as CSSProperties}>
             <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#060b14] to-transparent pointer-events-none" />
             <div className="absolute left-4 bottom-4 text-[11px] text-[#94a3b8] pointer-events-none">Área de juego (vista previa)</div>
 
-            <div
-              role="button" tabIndex={0} aria-label="Mover joystick"
-              onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag.current = { key: 'joystick', id: e.pointerId }; setSelected('joystick'); }}
+            {usingPad ? <>
+              <button type="button" aria-label="Mover cruceta" className="touch-dpad touch-dpad-custom touch-dpad-preview"
+                style={dpadPlacementStyle(dpad)} onPointerDown={e => startDrag(e, 'dpad')}>
+                {directionButtons.map(([direction, , Icon]) => <span key={direction} className={`touch-direction direction-${direction}`}><Icon size={22} aria-hidden="true" /></span>)}
+              </button>
+              <div className="touch-editor-action-grid" aria-hidden="true">
+                {items.map(({k, icon: Icon}) => <span key={k} className={`touch-editor-action-sample touch-${k}`}><Icon size={18}/></span>)}
+              </div>
+            </> : <>
+            <div role="button" tabIndex={0} aria-label="Mover joystick"
+              onPointerDown={e => startDrag(e, 'joystick')}
               className={`absolute flex flex-col items-center gap-2 cursor-grab active:cursor-grabbing select-none ${selectedIsJoy ? 'drop-shadow-[0_0_10px_rgba(255,204,51,.45)]' : ''}`}
               style={{ left: `${joy.x}%`, top: `${100 - joy.y}%`, transform: 'translate(-50%,-50%)' }}>
               <div className={`rounded-full border-2 grid place-items-center ${selectedIsJoy ? 'border-[#ffcc33] bg-[#1a355dcc]' : 'border-[#bbd2f799] bg-[#172842cc]'}`} style={{ width: Math.round(96 * scale * (joy.scale ?? 1)), height: Math.round(96 * scale * (joy.scale ?? 1)) }}>
@@ -614,7 +633,7 @@ function TouchLayoutEditor({ scale, layout, joystick, onChange, onJoystickChange
                 const isSel = selected === k;
                 return (
                   <button key={k} type="button" aria-label={label}
-                    onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag.current = { key: k, id: e.pointerId }; setSelected(k); }}
+                    onPointerDown={e => startDrag(e, k)}
                     className={`absolute pointer-events-auto flex items-center justify-center rounded-full border-2 text-white select-none ${isSel ? 'border-[#ffcc33] bg-[#355a8fe8]' : 'border-[#9bb8d4b0] bg-[#1a2f4fe0]'}`}
                     style={{ width: size, height: size, left: `${p.x}%`, top: `${100-p.y}%`, transform: 'translate(-50%,-50%)', boxShadow: isSel ? '0 0 0 3px #ffcc3344, 0 8px 18px #000a' : '0 8px 18px #000a' }}>
                     <Icon size={Math.max(18, Math.round(size * 0.36))} strokeWidth={2.4} />
@@ -622,21 +641,27 @@ function TouchLayoutEditor({ scale, layout, joystick, onChange, onJoystickChange
                 );
               })}
             </div>
+            </>}
           </div>
         </div>
 
         <aside className="border-t md:border-t-0 md:border-l border-[#24324a] bg-[#0c1424] p-4 space-y-4 overflow-y-auto">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8] mb-2">Control seleccionado</div>
-            <div className="flex items-center gap-2 rounded-lg border border-[#2a3a55] bg-[#141b2d] p-3">
-              <selectedDef.icon size={20} className="text-[#ffcc33]" />
-              <div className="font-bold">{selectedDef.label}</div>
-            </div>
+          <div className="flex gap-2 flex-wrap" role="group" aria-label="Editar movimiento">
+            {(['buttons', 'joystick'] as const).map(mode => <button key={mode} type="button" className="console-btn"
+              aria-pressed={movement === mode} onClick={() => { setSelected(mode === 'buttons' ? 'dpad' : 'joystick'); onMovementChange(mode); }}>
+              {mode === 'buttons' ? 'Cruceta' : 'Joystick'}
+            </button>)}
           </div>
-          <SliderField label={`Tamaño de ${selectedDef.label}`} value={selectedScale} min={0.5} max={4} step={0.05} format={v=>`${Math.round(v*100)}%`}
-            onChange={v => selectedIsJoy ? onJoystickChange({ ...joy, scale: v }) : onChange({ ...merged, [selected as TouchBtnKey]: { ...merged[selected as TouchBtnKey], scale: v } })} />
+          <SliderField label={`Tamaño de ${selectedDef.label}`} value={selectedScale}
+            min={selectedIsPad ? DPAD_MIN_SCALE : 0.5} max={selectedIsPad ? DPAD_MAX_SCALE : 4} step={0.05} format={v=>`${Math.round(v*100)}%`}
+            onChange={v => selectedIsPad ? onDpadChange({ ...pad, scale: v }) :
+              selectedIsJoy ? onJoystickChange({ ...joy, scale: v }) : onChange({ ...merged, [selected as TouchBtnKey]: { ...merged[selected as TouchBtnKey], scale: v } })} />
+          {usingPad && <>
+            <SliderField label="Posición horizontal de Cruceta" value={pad.x} min={0} max={100} step={1} format={v=>`${v}%`} onChange={x=>onDpadChange({ ...pad, x })} />
+            <SliderField label="Altura de Cruceta" value={pad.y} min={0} max={100} step={1} format={v=>`${v}%`} onChange={y=>onDpadChange({ ...pad, y })} />
+          </>}
           <SliderField label="Tamaño global táctil" value={scale} min={0.5} max={4} step={0.05} format={v=>`${Math.round(v*100)}%`} onChange={onScaleChange} />
-          <div>
+          {!usingPad && <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8] mb-2">Todos los controles</div>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setSelected('joystick')} className={`flex items-center gap-2 rounded border px-2 py-2 text-sm ${selectedIsJoy ? 'border-[#ffcc33] bg-[#1f2942] text-white' : 'border-[#2a3a55] bg-[#141b2d] text-[#cbd5e1]'}`}>
@@ -648,8 +673,7 @@ function TouchLayoutEditor({ scale, layout, joystick, onChange, onJoystickChange
                 </button>
               ))}
             </div>
-          </div>
-          <p className="text-[11px] text-[#94a3b8]">Consejo: deja el joystick a la izquierda y los botones principales cerca del pulgar derecho.</p>
+          </div>}
         </aside>
       </div>
     </div>

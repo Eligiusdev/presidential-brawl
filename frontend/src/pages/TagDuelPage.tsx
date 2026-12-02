@@ -1,3 +1,4 @@
+import { useGame } from '../game/GameContext';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
@@ -60,7 +61,9 @@ export function TagDuelPage() {
   const winnerFighter = PRESIDENTS_DATA.find(item => item.id === winnerId);
   const arena = useRef<HTMLDivElement>(null);
   const touch = useRef(new Set<Action>());
-  const touchDevice = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+  const { config: { controls } } = useGame();
+  const touchDevice = controls.touchMode === 'on' ||
+    (controls.touchMode !== 'off' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
 
   useEffect(() => {
     const menu = dialog.current;
@@ -227,7 +230,8 @@ export function TagDuelPage() {
       <button type="button" className="victory-button victory-button--rematch mt-2 px-6" onClick={start}>Revancha</button>
     </div>}
     {ready && !paused && winner === null && touchDevice && <>
-      <TouchControls onAction={touchAction} techniques hasGun={false} />
+      <TouchControls onAction={touchAction} techniques hasGun={false} movement={controls.touchMovement}
+        scale={controls.touchScale} joystick={controls.touchJoystick} dpad={controls.touchDpad} />
       <div className="tag-duel-assists" aria-label="Asistencias">
         {(['assist1', 'assist2'] as const).map((action, i) => <button type="button" key={action} className="console-btn"
           onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); touchAction(action, true); }}

@@ -238,7 +238,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
           shadows[i].visible = usePilotStage && (poseIndex === 0 || poseIndex === 1 || poseIndex === 4) && Boolean(player?.on);
           let pose = atlas?.[poseIndex];
           if (atlas && animatedFighters.has(fighterId)) {
-            const [clip, time] = player ? spriteAction(player, snapshot.tick) :
+            const [clip, time] = player ? spriteAction(player, snapshot.tick, Boolean(atlas.animations.dash)) :
               [fighterId === 'aquiles' ? 'up' : 'slash', 24 - (snapshot.tagAssistTicks?.[i - 2] ?? 24)] as const;
             const animation = atlas.animations[clip] ?? atlas.animations.guard;
             pose = atlas.poses.get(frameAt(animation, time)) ?? pose;

@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crown, Crosshair, RotateCcw, Swords, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { sound } from '../audio/soundEngine';
-import type { PlayerAction } from '../types/game';
+import type { PlayerAction, TouchPlacement } from '../types/game';
+import { dpadPlacementStyle } from '../input/touchDpadLayout';
 
 const actions = [
   { action: 'light', label: 'Golpe normal', Icon: Swords },
@@ -11,6 +12,10 @@ const actions = [
   { action: 'dash', label: 'Esquivar', Icon: Zap },
   { action: 'ult', label: 'Supremo', Icon: Crown },
   { action: 'reload', label: 'Recargar', Icon: RotateCcw },
+] as const;
+export const directionButtons = [
+  ['left', 'Izquierda', ChevronLeft], ['right', 'Derecha', ChevronRight],
+  ['jump', 'Saltar', ChevronUp], ['down', 'Abajo', ChevronDown],
 ] as const;
 const stickActions = ['left', 'right', 'down', 'jump'] as const;
 const radius = 42;
@@ -38,7 +43,7 @@ export function touchStickActions(dx: number, dy: number, active: ReadonlySet<Pl
   };
 }
 
-export function TouchControls({ onAction, ultReady = false, hasGun = true, inline = false, scale = 1, layout, joystick, movement = 'buttons', techniques = false }: {
+export function TouchControls({ onAction, ultReady = false, hasGun = true, inline = false, scale = 1, layout, joystick, dpad, movement = 'buttons', techniques = false }: {
   onAction: (action: PlayerAction, active: boolean) => void;
   ultReady?: boolean;
   hasGun?: boolean;
@@ -47,6 +52,7 @@ export function TouchControls({ onAction, ultReady = false, hasGun = true, inlin
   scale?: number;
   layout?: TouchLayout;
   joystick?: TouchJoystick;
+  dpad?: TouchPlacement;
   movement?: 'buttons' | 'joystick';
 }) {
   const callback = useRef(onAction);
@@ -179,11 +185,8 @@ export function TouchControls({ onAction, ultReady = false, hasGun = true, inlin
   } : undefined;
 
   return <div className={`touch-deck touch-deck-${movement} ${inline ? 'touch-deck-inline' : ''} ${techniques ? 'touch-deck-techniques' : ''}`} aria-label="Controles táctiles" style={{ ['--touch-scale' as any]: scale }}>
-    {movement === 'buttons' ? <div className="touch-dpad" role="group" aria-label="Movimiento">
-      {([
-        ['left', 'Izquierda', ChevronLeft], ['right', 'Derecha', ChevronRight],
-        ['jump', 'Saltar', ChevronUp], ['down', 'Abajo', ChevronDown],
-      ] as const).map(([action, label, Icon]) => (
+    {movement === 'buttons' ? <div className={`touch-dpad ${dpad ? 'touch-dpad-custom' : ''}`} style={dpadPlacementStyle(dpad)} role="group" aria-label="Movimiento">
+      {directionButtons.map(([action, label, Icon]) => (
         <button key={action} type="button" className={`touch-direction direction-${action}`}
           aria-label={label} aria-pressed={pressed.includes(action)}
           onContextMenu={e => e.preventDefault()} onPointerDown={e => pressButton(e, action)}
