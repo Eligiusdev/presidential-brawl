@@ -51,7 +51,7 @@ define('artigas','target','ring',[[.48,.2],[-.4,-.15],[.35,.11],[-.21,-.18],[0,0
 define('musashi','target','slash',[[-.56,.21],[.56,-.48],[.56,.18],[-.56,-.48],[0,0]],'Cruza la marca con desplazamientos rápidos en X y remata en el centro.','speed');
 define('elcid','caster','ground',[[.08,.18],[.46,.18],[.82,.18],[1.14,.18]],'Una llamarada baja avanza sin arrastrar al luchador. Salta para esquivarla.');
 define('bolivar','target','slash',[[0,-.81],[.55,.38],[-.71,-.19],[.71,-.19],[-.55,.38],[0,-.81],[0,0]],'Cinco tajos aéreos trazan una estrella tricolor y el último cae al centro.');
-define('kekkonen','caster','slash',[[0,.08],[.39,-.59],[.77,-.93],[1,.05]],'Un salto de rampa cruza en diagonal y rompe el hielo al aterrizar.');
+define('kekkonen','caster','slash',[[0,.02],[.25,-.83],[.65,-.7],[1.18,0]],'Salta hacia delante y golpea al descender, con un remate que lanza verticalmente.','late','launch');
 define('wallace','caster','ground',[[.08,.17],[.32,.17],[.64,.17],[.94,.17]],'Un surco eléctrico recorre el suelo y prolonga el aturdimiento al conectar.','slow');
 
 define('lincoln','caster','ground',[[0,0],[1,0]],'La locomotora recorre el carril bajo y lanza verticalmente al conectar.','launch');
@@ -67,23 +67,23 @@ define('santos','caster','ring',[[0,0],[0,0]],'La campana cubre el punto de acti
 define('kubitschek','target','orb',[[-.36,.32],[-.36,-.35],[.36,-.35],[.36,.32]],'La primera cúpula sube por un flanco. La segunda cae por el lado opuesto.');
 define('lula','target','block',[[-.58,0],[-.24,0],[.57,0],[.24,0],[0,0]],'Las prensas se cierran desde ambos lados: el primer impacto atrae y el remate lanza hacia arriba.','pull','launch');
 define('policarpa','target','slash',[[-.45,-.21],[.45,.24],[.31,-.34],[-.31,.28],[0,0]],'El hilo de plata atrae hacia dos cruces de daga.','pull');
-define('masaryk','target','beam',[[.52,0],[.26,-.45],[-.26,-.45],[-.52,0],[-.26,.45],[.26,.45],[.52,0]],'Rayos de reloj giran alrededor de una marca que atrae al rival.','pull');
+define('masaryk','target','beam',[[.56,0],[.3,-.47],[-.3,-.47],[-.56,0],[-.3,.47],[.3,.47],[0,0]],'Las agujas recorren el perímetro de la marca y los primeros impactos arrastran hacia el centro.','pull');
 
 define('uribe','caster','slash',[[.12,.18],[.52,-.32],[.87,-.60],[1.18,.18]],'Una estampida espectral cruza por encima del suelo y vuelve a caer por delante del luchador.');
 define('trump','caster','block',[[.58,-.94],[.58,-.94],[.58,.14]],'La torre cae a una distancia fija frente a Trump y castiga a quien permanezca bajo ella.');
 define('alfaro','caster','block',[[.15,.16],[.53,.16],[.39,-.31],[.88,-.31],[.74,-.61],[1.23,-.61]],'Un tren asciende por tres tramos en zigzag.');
 define('espartaco','caster','ground',[[.1,.1],[.35,.17],[.61,.15],[.91,.15]],'Cuatro siluetas avanzan en fila tras romperse la cadena.');
 define('washington','caster','ground',[[.07,.33],[.44,.31],[.74,.27],[1.21,.05]],'El rompehielos cubre el carril bajo, despeja proyectiles y prolonga el aturdimiento al conectar.','slow','clear');
-define('biden','caster','block',[[.05,-.36],[.51,-.36],[.99,-.36],[1.4,-.36]],'Un expreso recorre una altura intermedia.');
+define('biden','caster','block',[[.05,-.36],[.51,-.36],[.99,-.36],[1.4,-.36]],'El expreso cruza la arena a media altura y lanza hacia arriba en el remate.','launch');
 define('kast','caster','block',[[.08,0],[.39,0],[.72,0],[1.03,0]],'La falange devuelve proyectiles enemigos mientras avanza por el carril bajo. Los rebotes no prolongan su duración.','reflect');
 define('mujica','caster','ground',[[0,-.62],[.88,-.37],[1.02,.23],[1.02,.23]],'El Fusca toma una rampa y golpea al aterrizar. El impacto prolonga el aturdimiento.','slow','late');
-define('walesa','caster','block',[[.08,-.78],[.39,-.78],[.78,-.78],[.78,.12]],'Una grúa barre arriba y deja caer la carga.');
+define('walesa','caster','block',[[.18,-.74],[.46,-.74],[.79,-.74],[.79,.14]],'La grúa mueve la carga por encima del suelo y solo golpea al bajarla en el extremo.','late');
 define('sankara','caster','beam',[[.2,.24],[.2,-.51],[.63,.24],[.63,-.51],[1.04,.24],[1.04,-.51]],'Tres baobabs se alzan cada vez más lejos y el último impacto lanza al rival hacia arriba.','launch');
 
 define('macron','caster','ring',[[0,0],[0,-.1]],'Doce estrellas acompañan a Macron y eliminan proyectiles durante 1,2 s.','clear','guard');
 define('mitterrand','caster','beam',[[0,-.58],[.57,0],[0,.58],[-.57,0],[0,-.58]],'El prisma recorre los cuatro lados alrededor del punto de activación y amenaza también la retaguardia.');
 define('nyerere','caster','ring',[[-.45,0],[.45,0],[0,0]],'Los anillos barren ambos flancos y el pulso central añade nueve puntos de daño al conectar.');
-define('havel','caster','block',[[-.7,-.16],[.7,-.16],[-.27,0],[.27,0],[0,0]],'Las llaves frenan al atacante y los telones se cierran.','slow','guard');
+define('havel','caster','block',[[-.66,0],[-.31,0],[.62,0],[.31,0],[0,0]],'El telón cubre primero la retaguardia y luego el frente antes de cerrarse en el centro.');
 
 define('kennedy','center','ring',[[0,-.94],[0,-.73],[0,-.23],[0,.03]],'El módulo baja por el centro mientras la gravedad se reduce durante su descenso.','gravity');
 define('sanmartin','caster','slash',[[.12,-.74],[.39,-.36],[.70,-.09],[1.15,.16]],'Una ventisca diagonal borra proyectiles al contacto y abre paso al avance.','clear');
@@ -94,7 +94,7 @@ define('pertini','target','block',[[-.72,-.83],[-.72,-.83],[-.26,-.43],[.4,.29],
 
 define('maduro', 'caster', 'ground', [[0.12,0.27],[0.38,0.04],[0.68,0.07],[0.92,0.27]], "Las cuerdas del arpa levantan un oleaje de notas doradas.");
 define('putin', 'caster', 'block', [[0.02,-0.1],[0.3,-0.26],[0.65,0.12]], "Un escudo de hielo devuelve el impacto en una ráfaga.");
-define('obama', 'caster', 'ring', [[0.18,0],[0.38,-0.2],[0.73,-0.14],[1.08,0.03]], "Un micrófono de plata lanza tres ondas azules y doradas.");
+define('obama','caster','ring',[[.16,-.45],[.46,-.31],[.78,.12],[1.13,.22]],'El eco sale alto y desciende hacia el suelo mientras se aleja del micrófono.','slow');
 define('napoleon', 'caster', 'slash', [[0.18,0.04],[0.47,-0.29],[0.85,-0.13],[1.18,0.18]], "El águila imperial abre un barrido diagonal bajo el estandarte.");
 define('antoinette', 'target', 'orb', [[0,0.21],[0.43,-0.15],[-0.35,-0.4],[0.05,-0.04]], "Un abanico rococó dispersa pétalos alrededor de un espejo.");
 define('bathory', 'target', 'ring', [[0.05,0.04],[-0.43,-0.14],[0.39,-0.36],[-0.04,0.19]], "Un espejo de amatista se abre entre rosas y niebla carmesí.");
@@ -126,7 +126,7 @@ const tempos = {
 const laneHeights: Record<string, number | undefined> = {
   washington: 54, espartaco: 55, biden: 132, kast: 70, alfaro: 75,
 };
-const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende', 'vargas', 'mujica', 'kubitschek', 'nyerere', 'sankara', 'pertini']);
+const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende', 'vargas', 'mujica', 'kubitschek', 'nyerere', 'sankara', 'pertini', 'walesa', 'masaryk']);
 
 export function ultimateLaneHeight(id: string) {
   return laneHeights[id.replace(/^ult_/, '')];

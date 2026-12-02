@@ -1722,8 +1722,9 @@ export class GameEngine {
     const phase = Math.min(spec.hits - 1, Math.floor(progress * spec.hits));
     const instant = f.balance && (f.d.id === 'simo' || f.d.id === 'ricaurte');
     const followsBody = profile.tempo && ['dashStrike', 'spawnEntity', 'spawnProjectile'].includes(spec.primitive);
-    const damageActive = instant || Boolean(profile.travel || followsBody) ||
-      (spec.hits === 1 ? progress >= (profile.flags.includes('late') ? .72 : profile.tempo ? .38 : .65) : progress * spec.hits - phase >= (profile.tempo ? .12 : .25));
+    const damageActive = profile.flags.includes('late') ? progress >= .72 :
+      instant || Boolean(profile.travel || followsBody) ||
+      (spec.hits === 1 ? progress >= (profile.tempo ? .38 : .65) : progress * spec.hits - phase >= (profile.tempo ? .12 : .25));
     state.active = Boolean(macron || damageActive);
     const projectile = spec.primitive === 'spawnProjectile' && f.balance && !instant;
     const hitBox = projectile || profile.travel || followsBody ? {

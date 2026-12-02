@@ -54,6 +54,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"sunyatsen", "spawnProjectile", "orb", "slow"},
 		{"ataturk", "spawnProjectile", "ground", "clear"},
 		{"pertini", "arenaEffect", "block", "late"},
+		{"obama", "spawnProjectile", "ring", "slow"},
+		{"biden", "spawnEntity", "block", "launch"},
+		{"havel", "arenaEffect", "block", ""},
+		{"masaryk", "spawnZone", "beam", "pull"},
+		{"walesa", "arenaEffect", "block", "late"},
+		{"kekkonen", "dashStrike", "slash", "late"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -190,5 +196,25 @@ func TestNyerereRingsActuallyActivate(t *testing.T) {
 	m.advanceSpecialized(u, m.Fighters[0], m.Fighters[1])
 	if !u.Specialized.Triggered || !u.Specialized.Active {
 		t.Fatal("rings must become active without an incoming attack")
+	}
+}
+
+func TestKekkonenDashDoesNotHitBeforeDescent(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"kekkonen", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, rival := m.Fighters[0], m.Fighters[1]
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	u.T = u.Dur / 2
+	m.advanceSpecialized(u, f, rival)
+	if u.Specialized.Active {
+		t.Fatal("jump must not be active during its ascent")
+	}
+	u.T = u.Dur * 4 / 5
+	m.advanceSpecialized(u, f, rival)
+	if !u.Specialized.Active {
+		t.Fatal("jump must become active during its descent")
 	}
 }

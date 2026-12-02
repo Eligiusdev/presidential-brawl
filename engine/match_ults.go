@@ -357,7 +357,6 @@ func (m *Match) advanceSpecialized(u *UltEffect, f, o *Fighter) {
 		if u_.Spec.Hits == 1 {
 			need := .65
 			if prof.Tempo != nil { need = .38 }
-			if hasFlag(u, "late") { need = .72 }
 			damageActive = progress >= need
 		} else {
 			need := .25
@@ -365,6 +364,7 @@ func (m *Match) advanceSpecialized(u *UltEffect, f, o *Fighter) {
 			damageActive = progress*float64(u_.Spec.Hits)-float64(phase) >= need
 		}
 	}
+	if hasFlag(u, "late") { damageActive = progress >= .72 }
 	s.Active = macron || damageActive
 	if !damageActive { return }
 	box := s.Box
