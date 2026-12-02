@@ -25,18 +25,18 @@ function define(id: string, anchor: Anchor, shape: Shape, route: readonly Point[
   profiles[id] = { anchor, shape, route, description, flags };
 }
 
-define('kalam','target','orb',[[-.9,-1],[.7,-.35],[-.35,-.1],[0,0]],'Una salva orbital cruza en diagonal y converge sobre el punto marcado.');
-define('sheinbaum','caster','beam',[[.1,0],[.55,0],[1,0]],'Una columna solar barre el frente de lado a lado.');
-define('noboa','caster','ground',[[.15,-.12],[1.1,-.12],[1.35,-.38]],'Una salva naval recorre la altura baja y termina con un disparo ascendente.');
+define('kalam','target','beam',[[-.72,-1],[-.62,.14],[.66,-.94],[.56,.14],[0,-1],[0,.12]],'Tres descensos orbitales marcan primero los flancos y cierran en el centro.');
+define('sheinbaum','caster','beam',[[.12,-.28],[.43,-.28],[.77,-.28],[1.07,-.28]],'La columna solar avanza a media altura y elimina proyectiles enemigos al contacto.','clear');
+define('noboa','caster','ground',[[.04,-.27],[.43,-.27],[.79,-.27],[1.17,-.27]],'Una salva naval pasa a ras del suelo y expulsa al rival hacia delante. Salta por encima para evitarla.');
 define('eisenhower','caster','orb',[[.2,-1],[.44,0],[.65,-.51],[.9,0],[1.1,-.28]],'Cápsulas de desembarco rebotan hacia delante.');
 define('fdr','caster','block',[[.12,0],[.27,-.58],[.61,-.74],[1.08,0]],'Un proyectil pesado describe un arco industrial.');
-define('duque','caster','beam',[[.22,.18],[.48,0],[.75,-.37],[.95,-.85]],'Un abanico sónico remata en altura.','slow');
+define('duque','caster','slash',[[.18,.18],[.37,-.14],[.59,-.55],[.71,-.96]],'Un crescendo asciende en diagonal. El último impacto lanza al rival verticalmente.','launch');
 define('juana','target','beam',[[0,0],[-.47,0],[.47,0],[0,0]],'Un pilar luminoso abre el paso a rayos laterales.');
 define('cesar','target','slash',[[-.64,-.67],[-.32,.18],[.23,-.65],[.51,.18],[0,-.5],[0,.18]],'Tres descensos de pilum cubren distintos puntos alrededor de la marca.');
 define('nkrumah','target','orb',[[.49,0],[0,-.48],[-.49,0],[0,.48],[0,0]],'Una estrella gira alrededor de la marca, atrae con los primeros impactos y expulsa en el centro.','pull');
 define('cardenas','caster','beam',[[.1,.28],[.1,-.78],[.5,.28],[.5,-.78],[.91,.28],[.91,-.78]],'Tres columnas suben a distancias crecientes para castigar saltos al frente.');
 define('ataturk','caster','block',[[.18,.15],[.38,-.12],[.69,.03],[1.04,-.28]],'La artillería avanza con impactos escalonados.');
-define('bukele','target','block',[[0,.3],[0,.02],[0,-.3],[0,0]],'Cubos holográficos se apilan y convergen en la detonación.');
+define('bukele','target','block',[[0,0],[0,0]],'Los cubos se acumulan en el punto marcado. La detonación solo golpea después de la espera, así que puedes salir de la zona.');
 define('simo','target','beam',[[-.2,0],[.2,0]],'Una mira helada marca el punto durante 0.70 s. El disparo inflige 28% a corta distancia y 22% a más de 240 px.');
 define('sunyatsen','target','orb',[[-.46,.14],[0,-.71],[.46,.14],[-.46,.14],[0,0]],'Tres soles recorren un triángulo y convergen.');
 define('teddy','target','beam',[[0,.28],[0,.02],[0,-.45]],'Un géiser asciende debajo de la marca inicial.');
@@ -69,7 +69,7 @@ define('lula','target','block',[[-.75,0],[.75,0],[-.18,0],[.18,0],[0,-.24]],'Dos
 define('policarpa','target','slash',[[-.45,-.21],[.45,.24],[.31,-.34],[-.31,.28],[0,0]],'El hilo de plata atrae hacia dos cruces de daga.','pull');
 define('masaryk','target','beam',[[.52,0],[.26,-.45],[-.26,-.45],[-.52,0],[-.26,.45],[.26,.45],[.52,0]],'Rayos de reloj giran alrededor de una marca que atrae al rival.','pull');
 
-define('uribe','caster','block',[[.05,.2],[.67,.2],[1.1,.2],[.22,-.43],[1.1,-.43]],'Dos oleadas galopan a alturas distintas.');
+define('uribe','caster','slash',[[.12,.18],[.52,-.32],[.87,-.60],[1.18,.18]],'Una estampida espectral cruza por encima del suelo y vuelve a caer por delante del luchador.');
 define('trump','caster','block',[[.38,.26],[.38,-.74],[.72,-.44],[1.17,.12]],'Una torre se levanta y cae hacia delante.');
 define('alfaro','caster','block',[[.15,.16],[.53,.16],[.39,-.31],[.88,-.31],[.74,-.61],[1.23,-.61]],'Un tren asciende por tres tramos en zigzag.');
 define('espartaco','caster','ground',[[.1,.1],[.35,.17],[.61,.15],[.91,.15]],'Cuatro siluetas avanzan en fila tras romperse la cadena.');
@@ -124,9 +124,9 @@ const tempos = {
 } as const;
 
 const laneHeights: Record<string, number | undefined> = {
-  noboa: 58, washington: 54, uribe: 75, espartaco: 55, biden: 132, kast: 70, alfaro: 75,
+  washington: 54, espartaco: 55, biden: 132, kast: 70, alfaro: 75,
 };
-const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas']);
+const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele']);
 
 export function ultimateLaneHeight(id: string) {
   return laneHeights[id.replace(/^ult_/, '')];

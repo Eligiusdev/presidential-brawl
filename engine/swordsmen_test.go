@@ -24,6 +24,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"cardenas", "spawnProjectile", "beam", ""},
 		{"nkrumah", "spawnZone", "orb", "pull"},
 		{"mandela", "arenaEffect", "ring", "heal"},
+		{"kalam", "spawnProjectile", "beam", ""},
+		{"uribe", "spawnEntity", "slash", ""},
+		{"bukele", "arenaEffect", "block", ""},
+		{"sheinbaum", "spawnProjectile", "beam", "clear"},
+		{"noboa", "spawnProjectile", "ground", ""},
+		{"duque", "spawnProjectile", "slash", "launch"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -71,5 +77,24 @@ func TestPetroFinisherLaunchesVertically(t *testing.T) {
 	m.contactUltimate(ultimate, m.Fighters[0], rival, ultimate.Spec.Hits-1, 1)
 	if rival.VY >= 0 || rival.VX < -0.001 || rival.VX > 0.001 {
 		t.Fatalf("expected a vertical launch, got vx=%f vy=%f", rival.VX, rival.VY)
+	}
+}
+
+func TestBukeleDetonationWaitsAtMarkedPoint(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"bukele", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	f, rival := m.Fighters[0], m.Fighters[1]
+	m.advanceSpecialized(u, f, rival)
+	if u.Specialized.Active || rival.Pct != 0 {
+		t.Fatal("detonation struck before the delay")
+	}
+	u.T = u.Dur / 2
+	m.advanceSpecialized(u, f, rival)
+	if !u.Specialized.Active || rival.Pct <= 0 || u.Specialized.Point.X != u.Specialized.Origin.X || u.Specialized.Point.Y != u.Specialized.Origin.Y {
+		t.Fatal("detonation failed to strike after the delay at the marked point")
 	}
 }
