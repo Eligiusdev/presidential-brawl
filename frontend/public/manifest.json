@@ -2,7 +2,7 @@
   "name": "Presidential Brawl · Beta V0.1",
   "short_name": "PBrawl",
   "description": "Arcade 16-bits de combate presidencial con Modo Cumbre Mundial, Voto Popular y Decreto Supremo.",
-  "start_url": "./",
+  "start_url": "./launch.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",

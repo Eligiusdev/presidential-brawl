@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e17">
+  <title>Abrir Presidential Brawl</title>
+  <style>
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #0b0e17; color: #eef2ff; font: 1rem system-ui; }
+    main { padding: 1.5rem; max-width: 30rem; }
+    a { display: inline-block; padding: .8rem 1rem; border-radius: .5rem; background: #ffdc65; color: #10131c; font-weight: 700; }
+  </style>
+  <main>
+    <h1>Presidential Brawl</h1>
+    <p>Si el juego no abre automáticamente, toca el botón.</p>
+    <a id="open-game" href="./index.html">Abrir el juego</a>
+  </main>
+  <script>
+    const game = new URL(document.getElementById('open-game').href);
+    game.search = location.search;
+    game.hash = location.hash;
+    location.replace(game.href);
+  </script>
+</html>

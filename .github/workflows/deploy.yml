@@ -70,6 +70,8 @@ jobs:
         shell: bash
         run: |
           test -f frontend/dist/index.html
+          launcher=$(jq -er '.start_url' frontend/dist/manifest.json)
+          test -f "frontend/dist/${launcher#./}"
           test -d frontend/dist/assets
           if grep -q '/src/main.tsx' frontend/dist/index.html; then
             echo "::error::Production HTML still points to uncompiled TypeScript"

@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 const worker = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 const scope = 'https://example.test/presidential-brawl/';
 
-function navigate(network: () => Promise<Response>, cached?: Response) {
+function navigate(network: () => Promise<Response>, cached?: Response, path = '') {
   const handlers = new Map<string, (event: object) => void>();
   runInNewContext(worker, {
     URL,
@@ -20,7 +20,7 @@ function navigate(network: () => Promise<Response>, cached?: Response) {
     },
   });
   return new Promise<Response>(resolve => handlers.get('fetch')!({
-    request: { url: scope, method: 'GET', mode: 'navigate' },
+    request: { url: scope + path, method: 'GET', mode: 'navigate' },
     respondWith: resolve,
   }));
 }
@@ -51,4 +51,22 @@ test('shows a retry page if no saved shell exists', async () => {
   const response = await navigate(async () => { throw new Error('offline'); });
   expect(response.status).toBe(503);
   expect(await response.text()).toContain('Reintentar');
+});
+
+test('reopens the direct game entry when its network response is documentation', async () => {
+  const response = await navigate(
+    async () => new Response('<h1>Wiki</h1>', { headers: { 'Content-Type': 'text/html' } }),
+    gamePage(),
+    'index.html',
+  );
+  expect(await response.text()).toContain('pbrawl-app');
+});
+
+test('keeps the manifest launcher available offline without changing install identity', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('../public/manifest.json', import.meta.url), 'utf8'));
+  const launchPath = new URL(manifest.start_url, scope).pathname.slice(new URL(scope).pathname.length);
+  expect(new URL(manifest.id, scope).href).toBe(scope);
+  const launcher = readFileSync(new URL('../public/launch.html', import.meta.url), 'utf8');
+  const response = await navigate(async () => { throw new Error('offline'); }, new Response(launcher), launchPath);
+  expect(await response.text()).toContain('href="./index.html"');
 });

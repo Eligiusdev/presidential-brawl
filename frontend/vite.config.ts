@@ -23,7 +23,7 @@ export default defineConfig(() => {
             fileName: 'pwa-shell.json',
             source: JSON.stringify({
               version,
-              files: ['index.html', 'manifest.json', 'app-icon-192.png', 'app-icon-512.png',
+              files: ['index.html', 'launch.html', 'manifest.json', 'app-icon-192.png', 'app-icon-512.png',
                  'apple-touch-icon.png',
                 'sim/wasm_exec.js' + wasm, 'sim/sim.wasm' + wasm, ...code],
             }),

@@ -1,6 +1,7 @@
 const scope = new URL(self.registration.scope);
 const prefix = `pbrawl-mobile-${scope.pathname}-`;
 const index = new URL('index.html', scope).href;
+const launch = new URL('launch.html', scope).href;
 let activeCache;
 let activeKey;
 
@@ -37,6 +38,7 @@ self.addEventListener('install', event => {
     }
     await cache.addAll(files.filter(file => file.startsWith('assets/') && /\.(js|css)$/.test(file)).map(request));
     await cache.put(index, page);
+    await cache.add(request('launch.html'));
     activeCache = cache;
     await Promise.allSettled(files.filter(file => file.startsWith('sim/')).map(file =>
       cache.add(new Request(new URL(file, scope), { cache: 'reload', signal: AbortSignal.timeout(6000) }))));
@@ -60,6 +62,14 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(scope.pathname.length);
   if (path.startsWith('api/') || path === 'api' || path === 'pwa-shell.json') return;
   if (request.mode === 'navigate') {
+    if (path === 'launch.html') {
+      event.respondWith((async () => {
+        const cached = await shellCache().then(cache => cache?.match(launch)).catch(() => undefined);
+        if (cached) return cached;
+        return fetch(request);
+      })());
+      return;
+    }
     if (/\.[a-z0-9]+$/i.test(path) && path !== 'index.html') return;
     event.respondWith((async () => {
       try {
@@ -81,7 +91,8 @@ self.addEventListener('fetch', event => {
     const cached = await cache?.match(request, { ignoreVary: true });
     if (cached) return cached;
     const response = await fetch(request);
-    if (cache && response.ok) {
+    const type = response.headers.get('content-type') ?? '';
+    if (cache && response.ok && !type.includes('text/html')) {
       try { await cache.put(request, response.clone()); } catch { /* storage unavailable */ }
     }
     return response;

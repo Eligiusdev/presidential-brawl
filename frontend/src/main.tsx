@@ -4,10 +4,15 @@ import App from './App.tsx';
 import './index.css';
 import { installDesignViewport } from './ui/designViewport';
 
+const appRoot = import.meta.env.BASE_URL;
+if (location.pathname === `${appRoot}index.html`) {
+  history.replaceState(history.state, '', appRoot + location.search + location.hash);
+}
+
 installDesignViewport();
 
 createRoot(document.getElementById('root')!).render(
-  <BrowserRouter basename={import.meta.env.BASE_URL}>
+  <BrowserRouter basename={appRoot}>
     <App />
   </BrowserRouter>
 );
