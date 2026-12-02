@@ -37,7 +37,7 @@ define('nkrumah','target','orb',[[.49,0],[0,-.48],[-.49,0],[0,.48],[0,0]],'Una e
 define('cardenas','caster','beam',[[.1,.28],[.1,-.78],[.5,.28],[.5,-.78],[.91,.28],[.91,-.78]],'Tres columnas suben a distancias crecientes para castigar saltos al frente.');
 define('ataturk','caster','ground',[[.18,.23],[.49,.23],[.82,.23],[1.18,.23]],'La barrera recorre el suelo y borra proyectiles enemigos al contacto.','clear');
 define('bukele','target','block',[[0,0],[0,0]],'Los cubos se acumulan en el punto marcado. La detonación solo golpea después de la espera, así que puedes salir de la zona.');
-define('simo','target','beam',[[-.2,0],[.2,0]],'Una mira helada marca el punto durante 0.70 s. El disparo inflige 28% a corta distancia y 22% a más de 240 px.');
+define('simo','target','beam',[[0,0],[0,0]],'Fija una mira durante 0.70 s. Puedes salir de la marca antes del disparo, que hace menos daño a más de 240 px.');
 define('sunyatsen','target','orb',[[-.56,.28],[.52,.28],[0,-.64],[0,0]],'Tres soles recorren la base, el vértice y el centro de la marca. El remate prolonga el aturdimiento.','slow');
 define('teddy','target','beam',[[0,0],[0,0]],'Un géiser estalla tras una pausa en la marca inicial y lanza al rival verticalmente.','launch');
 
@@ -92,15 +92,15 @@ define('mandela','caster','ring',[[0,0],[0,0]],'Una onda defensiva estalla alred
 define('allende','center','ground',[[0,0],[.92,.08],[0,0],[-.92,.08]],'Una oleada baja sale del centro a la derecha y otra regresa hacia la izquierda.');
 define('pertini','target','block',[[-.72,-.83],[-.72,-.83],[-.26,-.43],[.4,.29],[.58,.32]],'La avalancha baja en diagonal y golpea una sola vez en el tramo final.','late');
 
-define('maduro', 'caster', 'ground', [[0.12,0.27],[0.38,0.04],[0.68,0.07],[0.92,0.27]], "Las cuerdas del arpa levantan un oleaje de notas doradas.");
-define('putin', 'caster', 'block', [[0.02,-0.1],[0.3,-0.26],[0.65,0.12]], "Un escudo de hielo devuelve el impacto en una ráfaga.");
+define('maduro','caster','ground',[[.16,.22],[.96,.22],[.45,.22],[.16,.22]],'Las notas graves avanzan por el suelo y regresan hacia el punto de salida.');
+define('putin','caster','block',[[.32,0],[.32,0]],'El escudo de hielo queda fijo al frente y devuelve los proyectiles enemigos que lo tocan.','reflect');
 define('obama','caster','ring',[[.16,-.45],[.46,-.31],[.78,.12],[1.13,.22]],'El eco sale alto y desciende hacia el suelo mientras se aleja del micrófono.','slow');
 define('napoleon','caster','slash',[[.16,-.68],[.5,-.59],[.89,-.27],[1.13,.24]],'El águila atraviesa el aire y se lanza en picado hacia delante mientras Napoleón conserva su posición.');
 define('antoinette','caster','orb',[[.44,0],[0,-.48],[-.44,0],[0,.32],[.44,0]],'El abanico recorre un círculo alrededor del punto de activación y disipa proyectiles enemigos al contacto.','clear');
 define('bathory','target','ring',[[.46,-.16],[.46,-.16],[-.46,-.16],[-.46,-.16]],'El espejo aparece en un flanco y se desplaza al opuesto antes de golpear una sola vez.','late');
-define('xiomara', 'target', 'beam', [[0.05,0.3],[-0.31,0.13],[0.28,0.12],[0.02,-0.42]], "Una ceiba turquesa brota entre cinco estrellas y raíces de luz.");
-define('diazcanel', 'caster', 'ground', [[0.17,0.27],[0.46,0.17],[0.72,0.24],[1.12,-0.06]], "Una ola azul recorre el malecón al ritmo de notas luminosas.");
-define('ortega', 'target', 'block', [[-0.42,0.27],[-0.14,-0.38],[0.22,-0.5],[0.4,0.2]], "Un sol ámbar ilumina el volcán y eleva fragmentos de obsidiana.");
+define('xiomara','target','beam',[[0,.42],[0,.08],[0,-.53]],'La ceiba crece en el lugar marcado. Sus primeros impactos atraen hacia el tronco y el remate levanta al rival.','pull','launch');
+define('diazcanel','caster','ground',[[.14,.25],[.45,.25],[.8,.25],[1.14,.25]],'La marea recorre el suelo desde el punto de salida y arrastra los proyectiles enemigos que encuentra.','clear');
+define('ortega','target','block',[[.27,-.8],[.27,-.8],[0,-.46],[0,.15]],'La obsidiana queda suspendida sobre la marca y golpea una sola vez al caer.','late');
 
 define('xijinping', 'caster', 'ground', [[.14,.18],[.48,.13],[.83,.08],[1.1,.08]], 'Tres ondas de jade recorren el suelo.');
 define('kimjongun', 'caster', 'slash', [[0,0],[.36,0],[.75,0],[1.05,0]], 'Una embestida corta remata con un golpe de trueno.');
@@ -126,7 +126,7 @@ const tempos = {
 const laneHeights: Record<string, number | undefined> = {
   washington: 54, espartaco: 55, biden: 132, kast: 70, alfaro: 75,
 };
-const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende', 'vargas', 'mujica', 'kubitschek', 'nyerere', 'sankara', 'pertini', 'walesa', 'masaryk', 'juana', 'antoinette', 'bathory']);
+const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende', 'vargas', 'mujica', 'kubitschek', 'nyerere', 'sankara', 'pertini', 'walesa', 'masaryk', 'juana', 'antoinette', 'bathory', 'maduro', 'ortega']);
 
 export function ultimateLaneHeight(id: string) {
   return laneHeights[id.replace(/^ult_/, '')];

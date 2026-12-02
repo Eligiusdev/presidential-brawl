@@ -66,6 +66,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"napoleon", "spawnEntity", "slash", ""},
 		{"antoinette", "spawnZone", "orb", "clear"},
 		{"bathory", "arenaEffect", "ring", "late"},
+		{"maduro", "spawnZone", "ground", ""},
+		{"putin", "spawnEntity", "block", "reflect"},
+		{"xiomara", "spawnZone", "beam", "launch"},
+		{"diazcanel", "spawnProjectile", "ground", "clear"},
+		{"ortega", "arenaEffect", "block", "late"},
+		{"simo", "spawnProjectile", "beam", ""},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -239,5 +245,28 @@ func TestNapoleonEagleMovesIndependently(t *testing.T) {
 	m.advanceSpecialized(u, f, rival)
 	if f.X != x || f.Y != y || u.Specialized.Point.X <= start.X {
 		t.Fatal("eagle must travel forward independently of Napoleon")
+	}
+}
+
+func TestPutinReflectorStaysAtCastPoint(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"putin", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, rival := m.Fighters[0], m.Fighters[1]
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	point := u.Specialized.Point
+	f.X -= 65
+	u.T = 10
+	m.advanceSpecialized(u, f, rival)
+	if !u.Specialized.Active || u.Specialized.Point != point {
+		t.Fatal("ice shield must stay active at its starting position")
+	}
+	p := &Projectile{X: point.X, Y: point.Y, W: 12, H: 12, VX: -2, Dir: -1, Owner: 1, Life: 30}
+	m.addProjectile(p)
+	m.updateProjectiles()
+	if p.Owner != 0 || p.VX != 2 || u.T != 10 {
+		t.Fatal("ice shield must reflect without restarting")
 	}
 }
