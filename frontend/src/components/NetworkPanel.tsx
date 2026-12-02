@@ -20,6 +20,7 @@ import { decodeSnapshotFrame } from '../network/protoAdapter';
 import { worldFromRich } from '../sim/wasmWorld';
 import { OnlineMatchHUD } from './OnlineMatchHUD';
 import { OnlineDiagnostics } from './OnlineDiagnostics';
+import { SnapshotPlayback } from '../network/snapshotPlayback';
 import { RoomPing } from '../network/roomPing';
 import { shouldPublishOnlineHud } from '../network/onlineHudState';
 import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
@@ -114,6 +115,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const reconnect = useRef<number | undefined>(undefined);
   const canvas = useRef<HTMLCanvasElement>(null);
   const samples = useRef<Samples | null>(null);
+  const [playback] = useState(() => new SnapshotPlayback());
   const pendingTouches = useRef<{ seq: number; at: number }[]>([]);
   const fighterIds = room?.players.map(player => player?.fighterId ?? '').join(',') ?? '';
   useEffect(() => {
@@ -178,6 +180,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       setSeat(null);
       setSnapshot(null);
       samples.current = null;
+      playback.reset();
       currentSeat.current = null;
       authenticatedSocket.current = null;
       saveSeat(null);
@@ -347,6 +350,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           snapshotEpoch++;
           queuedSnapshot = null;
           samples.current = null;
+          playback.reset();
           publishedHud.current = null;
           setSnapshot(null);
         }
@@ -357,6 +361,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         const at = performance.now();
         if (samples.current) samplePerformance('snapshot', at - samples.current.at);
         samples.current = { previous: last ?? data, latest: data, at };
+        playback.push(data);
         if (performanceMetricsEnabled && currentSeat.current) {
           const ack = data.ack[currentSeat.current.slot] ?? -1;
           while (pendingTouches.current.length && pendingTouches.current[0].seq <= ack) {
@@ -423,6 +428,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       setSeat(null);
       setRoom(null);
       samples.current = null;
+      playback.reset();
       setStatus(closeCode === 4003 ? (reason === 'ban' ? 'Fuiste vetado de esta sala.' : 'El anfitrión te expulsó de la sala.') : closeCode === 4001 ? 'El puesto se abrió en otra conexión.' : saved
         ? 'No se pudo recuperar tu puesto. Puedes volver a intentar con el código.'
         : 'No se pudo conectar con el servidor de salas.');
@@ -466,6 +472,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     ws?.close();
     currentSeat.current = null;
     samples.current = null;
+    playback.reset();
     publishedHud.current = null;
     setRoom(null);
     setSeat(null);
@@ -520,7 +527,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     function frame(now: number) {
       if (!pixi) raf = requestAnimationFrame(frame);
       const buffer = samples.current;
-      if (!target || !buffer || document.hidden || now + .3 < nextPaintAt) return;
+      if (!target || !buffer || document.hidden || now + 2 < nextPaintAt) return;
       const frameStarted = performance.now();
       if (pixiEnabled && !preparingPixi && readRenderView) {
         preparingPixi = true;
@@ -539,7 +546,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           scene.app.ticker.start();
         }).catch(error => { pixiUnavailable = true; console.warn('Pixi combat unavailable', error); });
       }
-      nextPaintAt += Math.max(1, Math.floor((now - nextPaintAt + .3) / paintStep) + 1) * paintStep;
+      nextPaintAt += Math.max(1, Math.floor((now - nextPaintAt + 2) / paintStep) + 1) * paintStep;
       // Misma resolución interna que el modo local: pixel art escalado por CSS, no alta definición.
       const preset = PIXEL_PRESET_DIMS[config.video.pixelPreset] || PIXEL_PRESET_DIMS.modern;
       const width = Math.max(1, Math.round(preset.w * quality.quality.scale));
@@ -591,9 +598,10 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         }
       } else {
           const start = performance.now();
-        const snap = buffer.latest;
+        const presentation = !predicted && (buffer.latest.world as any)?.rich ? playback.sample(now) : null;
+        const snap = presentation?.latest ?? buffer.latest;
         const world = predicted ? worldFromRich(predicted) : (snap.world as any)?.rich
-          ? worldFromRich(snap as any, buffer.previous as any, blend)
+          ? worldFromRich(snap as any, (presentation?.previous ?? buffer.previous) as any, presentation?.blend ?? blend)
           : renderMatchState(buffer.previous, snap, blend, slot, actions(), prediction, jumpSequence.current);
         // In duels, exactly the same camera follows the displayed fighter
         // positions as in local Versus; the larger arena keeps the room framing.
