@@ -185,7 +185,8 @@ export function TagDuelPage() {
     };
     void boot().catch((cause: unknown) => {
       if (cancelled) return;
-      setError(cause instanceof Error ? cause.message : 'No se pudo abrir el duelo.');
+      console.error('No se pudo iniciar el Duelo 3v3.', cause);
+      setError('No pudimos abrir el duelo. Intenta de nuevo o vuelve a equipos.');
     });
     return () => {
       cancelled = true;
@@ -236,7 +237,10 @@ export function TagDuelPage() {
       </div>
     </dialog>
     {!ready && !error && <p role="status" className="tag-duel-message">Preparando los luchadores…</p>}
-    {error && <p role="alert" className="tag-duel-message">{error}</p>}
+    {error && <div className="tag-duel-message">
+      <p role="alert">{error}</p>
+      <button type="button" className="console-btn mt-3" onClick={start}>Reintentar</button>
+    </div>}
     {winner !== null && <div data-tag-finished className="tag-duel-message victory-overlay w-[min(92%,26rem)] rounded-xl">
       <div className="victory-title"><Trophy aria-hidden="true" />¡Victoria!</div>
       <h2 className="font-bold">Equipo {winner + 1}{winnerFighter && ` · ${winnerFighter.name}`}</h2>

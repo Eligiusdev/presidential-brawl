@@ -31,8 +31,38 @@ export function fighterAsset(path: string, file: string) {
 
 function image(url: string): Promise<HTMLImageElement> {
   const result = new Image();
-  result.src = url;
-  return result.decode().then(() => result);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      result.removeAttribute('src');
+      reject(Error('Image loading timed out'));
+    }, 3000);
+    result.src = url;
+    result.decode().then(() => resolve(result), reject).finally(() => clearTimeout(timer));
+  });
+}
+
+async function loadFighterArt(d: PresidentData, path: string, retry: boolean): Promise<FighterAtlasArt> {
+  const url = (file: string) => {
+    const original = fighterAsset(path, file);
+    // Bypass previously cached invalid content without changing the art revision itself.
+    return retry ? original + (original.includes('?') ? '&' : '?') + 'retry=1' : original;
+  };
+  const response = await fetch(url('atlas.json'), { signal: AbortSignal.timeout(3000) });
+  if (!response.ok) throw Error('Atlas unavailable');
+  const meta: Manifest = await response.json();
+  if (meta.image !== fighterVisuals[d.id]?.image) throw Error('Obsolete fighter atlas');
+  const atlas = await image(url(meta.image));
+  for (const pose of Object.values(meta.poses)) {
+    const [x, y, w, h] = pose.region;
+    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x+w > atlas.width || y+h > atlas.height)
+      throw Error('Invalid atlas bounds');
+  }
+  if (!meta.animations.guard?.frames.length) throw Error('Missing guard animation');
+  for (const clip of Object.values(meta.animations)) {
+    if (!clip.frames.length || clip.frames.some(f => !meta.poses[f.pose] || !(f.ticks > 0)))
+      throw Error('Invalid animation');
+  }
+  return { atlas, meta, path };
 }
 
 function entry(d: PresidentData) {
@@ -47,22 +77,8 @@ function entry(d: PresidentData) {
     const item: Entry = { loading: Promise.resolve(), used: ++lastUse };
     void image(fighterAsset(path, 'thumb.webp')).then(thumb => { item.thumbnail = thumb; }).catch(() => {});
     item.loading = (async () => {
-      const response = await fetch(fighterAsset(path, 'atlas.json'));
-      if (!response.ok) throw Error('Atlas unavailable');
-      const meta: Manifest = await response.json();
-      if (meta.image !== fighterVisuals[d.id]?.image) throw Error('Obsolete fighter atlas');
-      const atlas = await image(fighterAsset(path, meta.image));
-      for (const pose of Object.values(meta.poses)) {
-        const [x, y, w, h] = pose.region;
-        if (x < 0 || y < 0 || w <= 0 || h <= 0 || x+w > atlas.width || y+h > atlas.height)
-          throw Error('Invalid atlas bounds');
-      }
-      for (const clip of Object.values(meta.animations)) {
-        if (!clip.frames.length || clip.frames.some(f => !meta.poses[f.pose] || !(f.ticks > 0)))
-          throw Error('Invalid animation');
-      }
-      item.ready = { atlas, meta, path };
-      item.ready.portrait = await image(fighterAsset(path, meta.portrait));
+      item.ready = await loadFighterArt(d, path, false).catch(() => loadFighterArt(d, path, true));
+      item.ready.portrait = await image(fighterAsset(path, item.ready.meta.portrait)).catch(() => undefined);
     })().catch(() => { if (!item.ready) item.retryAt = Date.now() + 5_000; });
     cache.set(path, item);
     current = item;

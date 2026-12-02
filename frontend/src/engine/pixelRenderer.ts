@@ -2067,7 +2067,8 @@ export class PixelRenderer extends LegacyFighterGeometry {
     rootX: number,
     rootY: number,
     useOutline: boolean,
-    memKey?: number
+    memKey?: number,
+    proceduralOnly = false
   ) {
     if (f.dead > 0) return;
 
@@ -2127,7 +2128,7 @@ export class PixelRenderer extends LegacyFighterGeometry {
       ctx.scale(1 + 0.06 * reach, 1 - 0.24 * reach);
     }
     ctx.scale(f.squashX, f.squashY);
-    const sprite = paintCombatSprite(ctx, f, T, pxScale);
+    const sprite = proceduralOnly ? { drawn: false, equipment: false } : paintCombatSprite(ctx, f, T, pxScale);
     if (sprite.equipment) this.drawAtlasEquipment(ctx, f, T, pxScale);
     if (sprite.drawn && isFlash) {
       const x = -f.face * 10 * pxScale, y = -46 * pxScale;
@@ -2139,7 +2140,7 @@ export class PixelRenderer extends LegacyFighterGeometry {
       ctx.fillRect(-1.5 * pxScale, -8 * pxScale, 3 * pxScale, 16 * pxScale);
       ctx.restore();
     }
-    if (!sprite.drawn && !paintFighterThumbnail(ctx, f.d, f.face, pxScale)) {
+    if (!sprite.drawn && (proceduralOnly || !paintFighterThumbnail(ctx, f.d, f.face, pxScale))) {
       const pose = (f as {moves?:unknown}).moves ? this.fightingPose(f,T) : this.solveBlendedPose(f, T, memKey);
       const ras = this.rasterBody(f, pose, T, isFlash, false);
       ras.applyChromaticOutline(useOutline && !isFlash);
@@ -3669,7 +3670,8 @@ export function renderCharacterPreview(
   anim: PreviewAnimState,
   tick: number,
   faceDir: 1 | -1,
-  transparent = false
+  transparent = false,
+  proceduralOnly = false
 ) {
   if (!previewOff) return;
   const surface = transparent ? targetCanvas : previewOff;
@@ -3742,7 +3744,7 @@ export function renderCharacterPreview(
     afterimages: [],
   };
 
-  previewRenderer.drawAnatomicalCharacter(ctx, synthetic, tick, 1.0, 56, 98, true);
+  previewRenderer.drawAnatomicalCharacter(ctx, synthetic, tick, 1.0, 56, 98, true, undefined, proceduralOnly);
 
   if (anim === 'shoot' && tick % 10 < 3) {
     ctx.fillStyle = '#fff3a0';

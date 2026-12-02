@@ -3,6 +3,7 @@ import { Application, Assets, BitmapText, Container, ImageSource, Rectangle, Spr
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
 import { atlasPose, fighterAtlasArt, resolveCombatSprite, type FighterAtlasArt } from '../engine/fighterSprites';
+import { renderCharacterPreview, type PreviewAnimState } from '../engine/pixelRenderer';
 import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
 import { localVersusCamera, type VersusCameraFighter } from '../engine/versusCamera';
 import type { MatchSnapshot } from '../network/matchState';
@@ -17,6 +18,7 @@ import { performanceDetailsEnabled } from '../engine/performanceMetrics';
 type PoseVisual = ReturnType<typeof atlasPose>;
 type PixiAtlas = { art: FighterAtlasArt; texture: (pose: PoseVisual) => Texture; guard: Texture; portrait: Texture };
 const bridgeClips = ['guard', 'walk', 'jump', 'dash', 'slash', 'hurt'] as const;
+const fallbackClips: readonly PreviewAnimState[] = ['idle', 'walk', 'jump', 'run', 'sig', 'idle'];
 const slotOf = (player: MatchSnapshot['players'][number], index: number) => (player as { pi?: number }).pi ?? player.slot ?? index;
 const faceOf = (player: MatchSnapshot['players'][number]) => (player as { face?: number }).face ?? player.facing;
 const WIDTH = 1440;
@@ -81,11 +83,33 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     const ids = new Array<string>(MAX_PLAYERS).fill('');
     initial.players.forEach((player, index) => { ids[slotOf(player, index)] = player.fighterId; });
     const fighters = new Map(PRESIDENTS_DATA.map(fighter => [fighter.id, fighter]));
-    const roster = [...new Set((teams ? teams.flat() : ids).filter(Boolean))];
+    const roster = [...new Set([...ids, ...(teams?.flat() ?? [])].filter(Boolean))];
+    const fallbackAtlases = new Map<string, (clip: PreviewAnimState) => Texture>();
     const atlasResults = await Promise.allSettled(roster.map(async id => {
       const fighter = fighters.get(id);
-      const visual = fighter && await fighterAtlasArt(fighter);
-      if (!visual) throw new Error(`Missing fighter atlas: ${id}`);
+      if (!fighter) return;
+      const visual = await fighterAtlasArt(fighter);
+      if (!visual) {
+        // A missing cosmetic asset must not invalidate the simulation or leave
+        // a fighter invisible. Reuse the fighter's own palette and geometry.
+        const poses = new Map<PreviewAnimState, Texture>();
+        const pose = (clip: PreviewAnimState) => {
+          const cached = poses.get(clip);
+          if (cached) return cached;
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 112;
+          renderCharacterPreview(canvas, fighter, clip, clip === 'sig' ? 8 : 0, 1, true, true);
+          const source = new ImageSource({ resource: canvas, scaleMode: 'nearest' });
+          const texture = new Texture({ source, defaultAnchor: { x: .5, y: 98 / 112 } });
+          ownedSources.push(source);
+          ownedTextures.push(texture);
+          poses.set(clip, texture);
+          return texture;
+        };
+        fallbackAtlases.set(id, pose);
+        pose('idle');
+        return;
+      }
       const sources = new Map<HTMLImageElement, ImageSource>();
       const textures = new Map<string, Texture>();
       const sourceFor = (image: HTMLImageElement) => {
@@ -118,10 +142,11 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       return [id, { art: visual, texture, portrait, guard }] as const;
     }));
     await ultimateArtReady;
-    const failed = atlasResults.find(result => result.status === 'rejected');
-    if (failed?.status === 'rejected') throw failed.reason;
     const readyAtlases = new Map<string, PixiAtlas>();
-    for (const result of atlasResults) if (result.status === 'fulfilled') readyAtlases.set(...result.value);
+    for (const result of atlasResults) {
+      if (result.status === 'rejected') throw result.reason;
+      if (result.value) readyAtlases.set(...result.value);
+    }
     const visuals = ids.map((id, slot) => {
       const fighter = fighters.get(id);
       const atlas = readyAtlases.get(id);
@@ -174,7 +199,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       return shadow;
     });
     const sync = createFighterVisualSync(visuals);
-    const tagHUD = teams && createPixiTagHUD(hud, teams, id => readyAtlases.get(id)?.portrait ?? Texture.EMPTY);
+    const tagHUD = teams && createPixiTagHUD(hud, teams, id => readyAtlases.get(id)?.portrait ?? fallbackAtlases.get(id)?.('idle') ?? Texture.EMPTY);
     const fallback = new Float32Array(MAX_PLAYERS * STRIDE);
     const playersBySlot: Array<MatchSnapshot['players'][number] | undefined> = new Array(MAX_PLAYERS);
     const bridgePose = new Int8Array(MAX_PLAYERS).fill(-1), bridgeStarted = new Float64Array(MAX_PLAYERS);
@@ -256,10 +281,23 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
           const assistSeat = teams && i >= 2 && i < 4 ? i - 2 : -1;
           const fighterId = player?.fighterId ?? (assistSeat >= 0 ? snapshot.tagAssistIds?.[assistSeat] : undefined);
           const atlas = fighterId ? readyAtlases.get(fighterId) : undefined;
-          body.visible = Boolean(atlas);
+          const fallbackPose = fighterId ? fallbackAtlases.get(fighterId) : undefined;
+          body.visible = Boolean(atlas || fallbackPose);
           shadows[i].visible = Boolean(player?.on) && poseIndex !== 2;
-          if (!atlas) continue;
           const face = state[base + Field.Facing] < 0 ? -1 : 1;
+          if (!atlas) {
+            if (fallbackPose) {
+              const clip = (assistSeat >= 0 && !player) || snapshot.cine?.f === i ? 'sig'
+                : player?.winning ? 'victory' : fallbackClips[poseIndex] ?? 'idle';
+              const texture = fallbackPose(clip);
+              if (body.texture !== texture) { body.texture = texture; body.anchor.copyFrom(texture.defaultAnchor!); }
+              body.skew.x = body.y = 0;
+              body.scale.set(face * (player?.squashX || 1), player?.squashY || 1);
+              body.alpha = player && player.inv > 0 && snapshot.tick % 6 < 3 ? .48 : 1;
+              diagnostic?.push(`${i}:${fighterId}:fallback:${clip}`);
+            }
+            continue;
+          }
           const snapshotPose = player ? player.stun > 0 ? 5 : player.atk ? 4 : player.dashT > 0 ? 3 :
             !player.on ? 2 : Math.abs(player.vx) > .4 ? 1 : 0 : -1;
           let pose: PoseVisual;

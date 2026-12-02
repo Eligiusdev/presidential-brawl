@@ -17,10 +17,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    outputs:
+      artifact_name: ${{ steps.artifact_name.outputs.value }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      wasm_manifest: ${{ steps.wasm.outputs.manifest }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -39,6 +40,7 @@ jobs:
           cache: false
 
       - name: Validate and build the Wasm engine
+        id: wasm
         run: |
           # Go/Wasm has a small argument and environment buffer.
           env -i HOME="$HOME" PATH="$PATH" bash scripts/check-rollback-parity.sh
@@ -50,6 +52,7 @@ jobs:
             --arg sha256 "$(sha256sum frontend/public/sim/sim.wasm | cut -d ' ' -f1)" \
             --argjson bytes "$(wc -c < frontend/public/sim/sim.wasm)" \
             '{version: $version, sha256: $sha256, bytes: $bytes}' > frontend/public/sim/manifest.json
+          printf 'manifest=%s\n' "$(jq -c . frontend/public/sim/manifest.json)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Pages
         id: pages
@@ -78,11 +81,26 @@ jobs:
             exit 1
           fi
 
+      - name: Set artifact name
+        id: artifact_name
+        run: echo "value=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
       - name: Upload compiled game
-        uses: actions/upload-pages-artifact@v3
+        id: upload
+        uses: actions/upload-pages-artifact@v4
         with:
           path: frontend/dist
-          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.artifact_name.outputs.value }}
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout verification script
+        uses: actions/checkout@v4
 
       # The repository also has a legacy branch publisher. Publish after it so
       # it cannot replace the compiled app with the uncompiled source tree.
@@ -112,29 +130,69 @@ jobs:
             }
             core.setFailed('Legacy publisher is still running. Retry this workflow after it finishes.');
 
-      - name: Wait for Pages artifact metadata
+      # REST uses the verified upload ID directly. The artifact name lookup in
+      # deploy-pages previously returned zero results after the upload completed.
+      - name: Deploy the compiled artifact by ID
+        id: deployment
         uses: actions/github-script@v7
         env:
-          PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
         with:
           script: |
-            for (let attempt = 0; attempt < 30; attempt++) {
-              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
-                ...context.repo, run_id: context.runId, name: process.env.PAGES_ARTIFACT
-              });
-              if (data.artifacts.some(artifact => !artifact.expired)) return;
-              await new Promise(resolve => setTimeout(resolve, 2000));
+            const artifactId = Number(process.env.ARTIFACT_ID);
+            if (!Number.isSafeInteger(artifactId) || artifactId < 1) {
+              throw Error('The build did not provide a Pages artifact ID.');
             }
-            core.setFailed('Pages artifact metadata did not become available.');
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+            const params = { ...context.repo, artifact_id: artifactId };
+            const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+            for (let retry = 0; ; retry++) {
+              try {
+                const { data } = await github.rest.actions.getArtifact(params);
+                if (data.expired || data.name !== process.env.ARTIFACT_NAME ||
+                    data.workflow_run?.id !== context.runId || data.workflow_run?.head_sha !== context.sha) {
+                  throw Error('The Pages artifact is not from this build.');
+                }
+                break;
+              } catch (error) {
+                if (error.status !== 404 || retry >= 14) throw error;
+                await pause(2000);
+              }
+            }
+            const { data: deployment } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              ...params,
+              pages_build_version: context.sha,
+              oidc_token: await core.getIDToken(),
+            });
+            const id = deployment.id ?? deployment.status_url?.split('/').filter(Boolean).at(-1);
+            if (!id || !deployment.page_url) throw Error('Pages did not confirm the deployment.');
+            core.setOutput('page_url', deployment.page_url);
+            for (let retry = 0; retry < 60; retry++) {
+              try {
+                const { data } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{deployment_id}', {
+                  ...context.repo, deployment_id: id,
+                });
+                if (data.status === 'succeed') return;
+                if (['deployment_failed', 'deployment_perms_error', 'deployment_content_failed',
+                     'deployment_cancelled', 'deployment_lost'].includes(data.status)) {
+                  throw Error('Pages deployment status: ' + data.status);
+                }
+              } catch (error) {
+                if (![404, 502, 503, 504].includes(error.status)) throw error;
+              }
+              await pause(5000);
+            }
+            throw Error('Timed out waiting for Pages to finish deploying.');
 
       - name: Verify public Wasm binary
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_WASM: ${{ needs.build.outputs.wasm_manifest }}
         run: |
-          bash scripts/verify-pages-wasm.sh "$PAGES_URL" frontend/dist/sim/manifest.json
+          expected=$(mktemp)
+          trap 'rm -f "$expected"' EXIT
+          printf '%s\n' "$EXPECTED_WASM" > "$expected"
+          bash scripts/verify-pages-wasm.sh "$PAGES_URL" "$expected"
+          atlas="${PAGES_URL%/}/assets/fighters/kennedy"
+          file=$(curl -fsSL "$atlas/atlas.json?v=$GITHUB_SHA" | jq -er '.image | select(. == "atlas-anime.webp")')
+          test "$(curl -fsSL -o /dev/null -w '%{content_type}' "$atlas/$file?v=$GITHUB_SHA")" = image/webp
