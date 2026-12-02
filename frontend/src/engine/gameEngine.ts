@@ -1787,7 +1787,7 @@ export class GameEngine {
       f.healedThisStock = true;
     }
     if (category === 'zone' && !finished) o.vx = clamp((state.point.x - o.cx) * .08, -5, 5);
-    if (profile.flags.includes('slow')) {
+    if (profile.flags.includes('slow') && (spec.id !== 'ult_sunyatsen' || finished)) {
       o.stun = Math.max(o.stun, 28);
       o.maxStun = Math.max(o.maxStun, o.stun);
     }

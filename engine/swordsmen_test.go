@@ -48,6 +48,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"mujica", "arenaEffect", "ground", "late"},
 		{"kast", "spawnEntity", "block", "reflect"},
 		{"milei", "dashStrike", "slash", "speed"},
+		{"nyerere", "spawnZone", "ring", ""},
+		{"robinson", "arenaEffect", "beam", "pull"},
+		{"sankara", "spawnZone", "beam", "launch"},
+		{"sunyatsen", "spawnProjectile", "orb", "slow"},
+		{"ataturk", "spawnProjectile", "ground", "clear"},
+		{"pertini", "arenaEffect", "block", "late"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -170,5 +176,19 @@ func TestKastReflectsWithoutRestartingUltimate(t *testing.T) {
 	m.updateProjectiles()
 	if len(m.Projectiles) != 1 || p.Owner != 0 || p.VX != 2 || u.T != 20 {
 		t.Fatal("expected reflected projectile and unchanged ultimate timer")
+	}
+}
+
+func TestNyerereRingsActuallyActivate(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"nyerere", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	u.T = u.Dur / 5
+	m.advanceSpecialized(u, m.Fighters[0], m.Fighters[1])
+	if !u.Specialized.Triggered || !u.Specialized.Active {
+		t.Fatal("rings must become active without an incoming attack")
 	}
 }

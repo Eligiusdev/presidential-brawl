@@ -445,9 +445,12 @@ func (m *Match) contactUltimate(u *UltEffect, f, o *Fighter, phase int, toward i
 		f.HealedThisStock = true
 	}
 	if category == "zone" && !finished { o.VX = clamp((s.Point.X-o.CX())*.08, -5, 5) }
-	if hasFlag(u, "slow") { o.Stun = int(math.Max(float64(o.Stun), 28)); o.MaxStun = int(math.Max(float64(o.MaxStun), float64(o.Stun))) }
+	if hasFlag(u, "slow") && (spec.ID != "ult_sunyatsen" || finished) { o.Stun = int(math.Max(float64(o.Stun), 28)); o.MaxStun = int(math.Max(float64(o.MaxStun), float64(o.Stun))) }
 	if hasFlag(u, "pull") && prof.Travel == "" && !(category == "zone" && finished) {
 		o.VX = clamp((s.Origin.X-o.CX())*.13, -12, 12)
+	}
+	if prof.Travel == "sweep" && spec.ID == "ult_robinson" && !finished {
+		o.VX = clamp(float64(dir)*7+(s.Point.X-o.CX())*.06, -10, 10)
 	}
 	m.burst(s.Point.X, s.Point.Y, spec.Colors[1], 8, 4, 0, "")
 }
