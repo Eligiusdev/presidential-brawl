@@ -1,3 +1,5 @@
+import { challengeFighter, createChallenge, scoreChallenge, type ChallengeRun, type TrainingChallenge } from '../training/challenges';
+import { normalizeAIStyle } from '../config/aiStyles';
 import type { RenderQuality } from './renderPerformance';
 import { victoryTheme } from '../data/victoryThemes';
 import { combatBalance, COMBAT_LIMITS, ultimateCategory, ULTIMATE_BUDGETS } from '../data/combatBalance';
@@ -93,6 +95,7 @@ interface ProjectileInternal extends RenderProjectile {
   owner: FighterSim | null;
   d: { dmg: number; bk: number; ks: number; ang: number; heavy?: boolean; hold?: number };
   hit: number;
+  trainingNeutral?: boolean;
   done?: FighterSim[];
   bounces?: number;
 }
@@ -117,6 +120,7 @@ class FighterSim implements RenderFighterState {
   speedTime = 0;
   trainingDummy = false;
   dif = 1;
+  aiDecisionFrames = 0;
   boss = false;
 
   w = 38;
@@ -324,6 +328,9 @@ class FighterSim implements RenderFighterState {
 }
 
 export class GameEngine {
+  trainingChallenge: ChallengeRun | null = null;
+  private trainingDummyNext = 0;
+  private trainingDummyStrikeAt: number | null = null;
   private collision = new LegacyFighterGeometry();
   private renderer = new PixelRenderer();
   private keys: Record<string, boolean> = {};
@@ -451,9 +458,12 @@ export class GameEngine {
   updateConfig(cfg: GameConfig) {
     const previous = this.config.match;
     this.config = cfg;
-    if (!this.isReplaying && (previous.aiDifficulty !== cfg.match.aiDifficulty || previous.hazardFrequency !== cfg.match.hazardFrequency)) {
-      if (this.wasmMatchId != null) this.wasmSim?.setRules?.(this.wasmMatchId, cfg.match.aiDifficulty, cfg.match.hazardFrequency);
-      for (const fighter of this.fighters) if (fighter.ai) fighter.dif = cfg.match.aiDifficulty;
+    if (!this.isReplaying && (previous.aiDifficulty !== cfg.match.aiDifficulty || previous.aiStyle !== cfg.match.aiStyle || previous.hazardFrequency !== cfg.match.hazardFrequency)) {
+      if (this.wasmMatchId != null) this.wasmSim?.setRules?.(this.wasmMatchId, cfg.match.aiDifficulty, cfg.match.hazardFrequency, normalizeAIStyle(cfg.match.aiStyle));
+      for (const fighter of this.fighters) if (fighter.ai) {
+        fighter.dif = cfg.match.aiDifficulty;
+        if (previous.aiStyle !== cfg.match.aiStyle) fighter.aiDecisionFrames = 0;
+      }
       if (this.currentMatchMeta?.campaignRound !== 6) {
         this.hazardCycle = { off: 9999999, normal: 1200, frenetic: 620 }[cfg.match.hazardFrequency];
       }
@@ -565,13 +575,18 @@ export class GameEngine {
     this.T = 0;
   }
 
-  startMatch(p1Idx: number, p2Idx: number, stageIdx: number, vsAI: boolean, mode: GameMode, campaignRound?: number, matchSeed?: number) {
+  startMatch(p1Idx: number, p2Idx: number, stageIdx: number, vsAI: boolean, mode: GameMode, campaignRound?: number, matchSeed?: number, drill?: TrainingChallenge) {
+    this.trainingChallenge = mode === 'training' && drill ? createChallenge(drill) : null;
+    this.trainingDummyNext = 125;
+    this.trainingDummyStrikeAt = null;
     this.onlineCapacity = null;
     this.strikes = [];
     this.isReplaying = false;
     this.replayEnded = false;
     this.replayData = null;
-    this.matchCfgOverride = null;
+    this.matchCfgOverride = this.trainingChallenge ? {
+      ...this.config.match, hazardFrequency: 'off', itemSpawnRate: 'off',
+    } : null;
     this.mode = mode;
 
     const seed = matchSeed ?? ((Math.floor(Math.random() * 0x7fffffff) || 1) >>> 0);
@@ -595,6 +610,16 @@ export class GameEngine {
       f2.stocks = 99;
       f1.maxStocks = 99;
       f2.maxStocks = 99;
+      if (this.trainingChallenge) {
+        const center = this.main.x + this.main.w / 2;
+        const offset = this.trainingChallenge.id === 'combo' ? 23 : 34;
+        for (const [ix, f] of [f1, f2].entries()) {
+          f.x = center + (ix ? offset : -offset) - f.w / 2;
+          f.y = this.main.y - f.h;
+          f.on = true;
+          f.pl = null;
+        }
+      }
     }
 
     if (campaignRound !== undefined) {
@@ -647,7 +672,7 @@ export class GameEngine {
     };
     this.releaseLocalSimulation();
     // Choose the engine once. A late download must never reset a live round.
-    if (this.wasmSim && !this.isReplaying && this.stageCatalog === STAGES_DATA) {
+    if (this.wasmSim && !this.isReplaying && !this.trainingChallenge && this.stageCatalog === STAGES_DATA) {
       try {
         this.wasmMatchId = this.wasmSim.create(
           [f1Data.id, f2Data.id], chosenStage, seed,
@@ -661,6 +686,7 @@ export class GameEngine {
             voteGain: this.activeMatchCfg.voteGainMultiplier,
             startFullVote: this.activeMatchCfg.startFullVote,
             aiDifficulty: this.fighters[1]?.dif ?? 1,
+            aiStyle: normalizeAIStyle(this.activeMatchCfg.aiStyle),
             cpuOpponent: mode === 'versus' && vsAI,
             hitstop: this.config.video.hitstopEnabled,
             campaignRound,
@@ -670,6 +696,36 @@ export class GameEngine {
       } catch (e) { console.warn('wasm create failed', e); }
     }
     sound.resetMusic();
+  }
+
+  setTrainingChallenge(drill?: TrainingChallenge) {
+    const meta = this.currentMatchMeta;
+    if (this.mode !== 'training' || !meta || !challengeFighter(meta.p1Id)) return false;
+    const p1 = this.roster.findIndex(f => f.id === meta.p1Id);
+    const p2 = this.roster.findIndex(f => f.id === meta.p2Id);
+    this.clearAllInputs();
+    this.startMatch(p1, p2, meta.stageIdx, false, 'training', undefined, meta.seed, drill);
+    return true;
+  }
+
+  private trainingDummyInput(f: FighterSim, o: FighterSim): InputFrame {
+    const input = { ...EMPTY_INPUT };
+    if (this.trainingChallenge?.id !== 'punish' || this.trainingChallenge.completed ||
+        this.T < this.trainingDummyNext) return input;
+    if (f.atk || f.stun > 0 || f.dead > 0 || !f.on || !o.on || Math.abs(f.cx - o.cx) > 118) {
+      this.trainingDummyStrikeAt = null;
+      return input;
+    }
+    f.face = o.cx >= f.cx ? 1 : -1;
+    if (this.trainingDummyStrikeAt === null) {
+      this.trainingDummyStrikeAt = this.T + 28;
+      this.floatTexts.push({ t: '¡VIENE EL GOLPE!', x: f.cx, y: f.y - 38, l: 28, m: 28 });
+    } else if (this.T >= this.trainingDummyStrikeAt) {
+      input.light = true;
+      this.trainingDummyNext = this.T + 122;
+      this.trainingDummyStrikeAt = null;
+    }
+    return input;
   }
 
   startOnline(fighterIds: string[], stage: number, seed: number) {
@@ -1015,6 +1071,76 @@ export class GameEngine {
     const dy = o.y - f.y;
     const ad = Math.abs(dx);
     const dirToOpp = dx >= 0 ? 1 : -1;
+    const style = normalizeAIStyle(this.activeMatchCfg.aiStyle);
+    if (style) {
+      if (o.dead > 0) return i;
+      if (f.atk || f.stun > 0 || f.dashT > 0) return i;
+      const move = (dir: number, ahead = 44) => {
+        if (!this.isSafeStep(f, dir, ahead)) return false;
+        if (dir > 0) i.right = true; else i.left = true;
+        return true;
+      };
+      if (dy < -54) {
+        if (style !== 'distance' || ad > 180) {
+          move(dirToOpp);
+          i.jump = !f.prevIn.jump && (f.on || (dy < -92 && f.vy > 0 && f.airJ > 0));
+        } else if (ad < 140) move(-dirToOpp);
+        return i;
+      }
+      if (dy > 58 && f.on && f.pl) {
+        if (style !== 'distance' || ad > 180) { move(dirToOpp); i.down = !f.prevIn.down; }
+        return i;
+      }
+      const lastActive = o.atk ? Math.max(o.atk.spec.dur / 3,
+        ...o.atk.spec.ph.filter(phase => phase.hb).map(phase => phase.a[1]),
+        ...o.atk.spec.sp.map(shot => shot.t)) : 0;
+      const opening = Boolean(o.atk && o.atk.t > lastActive) || o.stun > 3;
+      const projectile = Boolean(f.moves?.specialNeutral().sp.length ?? f.d.sig.sp.length);
+      const pace = () => {
+        if (style === 'pressure' && ad > 44) move(dirToOpp);
+        if (style === 'punish') {
+          if (ad < 89 && !opening) move(-dirToOpp);
+          else if (ad > 138 || (opening && ad > 55)) move(dirToOpp);
+        }
+        if (style === 'distance') {
+          if (ad < 140) move(-dirToOpp);
+          else if (ad > 264) move(dirToOpp);
+        }
+        return i;
+      };
+      if (f.aiDecisionFrames > 0) { f.aiDecisionFrames--; return pace(); }
+      f.aiDecisionFrames = 16 - 3 * f.dif + Math.floor(this.rand() * 6);
+      if (this.rand() * 10 < 4 - f.dif) return pace();
+      if (f.wpn > 0 && f.ammo <= 0 && f.reloadT <= 0) { i.reload = !f.prevIn.reload; return i; }
+      if (f.face !== dirToOpp && move(dirToOpp)) return i;
+      if (Math.abs(dy) < 44 && o.inv === 0) {
+        if (f.vote >= 100 && ad < 210 && !this.cine && !this.telegraph &&
+            (style !== 'punish' || opening) && (style !== 'distance' || ad > 95)) {
+          i.ult = !f.prevIn.ult; return i;
+        }
+        if (style === 'pressure') {
+          f.aiDecisionFrames = Math.max(4, f.aiDecisionFrames - 3);
+          if (ad < 92) {
+            if (this.rand() < .25) i.heavy = !f.prevIn.heavy; else i.light = !f.prevIn.light;
+            return i;
+          }
+          if (ad > 130 && ad < 290 && f.on && !f.pl && f.dashCD <= 0 && move(dirToOpp, 145)) {
+            i.dash = !f.prevIn.dash; return i;
+          }
+        } else if (style === 'punish') {
+          if (ad < 103 && opening) { i.heavy = !f.prevIn.heavy; return i; }
+          if (ad < 85 && move(-dirToOpp)) return i;
+          if (ad < 145 && this.rand() < .125 && move(dirToOpp)) { i.light = !f.prevIn.light; return i; }
+        } else {
+          if (f.wpn > 0 && f.ammo > 0 && f.gunCD <= 0 && ad >= 115 && ad < 350) { i.light = !f.prevIn.light; return i; }
+          if (projectile && ad >= 115 && ad < 290) { i.heavy = !f.prevIn.heavy; return i; }
+          if (ad < 94 && !this.isSafeStep(f, -dirToOpp, 44)) { i.light = !f.prevIn.light; return i; }
+          if (!projectile && ad < 190 && this.rand() < .25 && move(dirToOpp)) { i.heavy = !f.prevIn.heavy; return i; }
+        }
+      }
+      return pace();
+    }
+
     const aggro = [0.72, 1.05, 1.45, 1.95][f.dif] || 1.05;
 
     const tryMove = (dir: number, lookAhead = 48) => {
@@ -1361,9 +1487,17 @@ export class GameEngine {
     f: FighterSim,
     o: FighterSim | null,
     d: { dmg: number; bk: number; ks: number; ang: number; heavy?: boolean; every?: number; hold?: number; ult?: boolean },
-    dir: number, source = 'other', contact?: {x:number;y:number;w:number;h:number}, pierce = false
+    dir: number, source = 'other', contact?: {x:number;y:number;w:number;h:number}, pierce = false,
+    trainingNeutral = false,
   ): boolean {
-    if (f.inv > 0 || f.dead > 0) return false;
+    const trial = this.mode === 'training' ? this.trainingChallenge : null;
+    if (f.inv > 0 || f.dead > 0) {
+      if (trial && f.pi === 0 && o?.trainingDummy && f.dashT > 0 && f.inv > 0 && f.dead <= 0 &&
+          (source === 'melee' || source === 'projectile')) {
+        this.trainingChallenge = scoreChallenge(trial, { kind: 'dodge', tick: this.T });
+      }
+      return false;
+    }
     const counter = this.ults.find(u => (!f.balance || !d.ult) && u.f === f && (this.onlineCapacity || u.o === o) &&
       u.specialized?.ultimate.spec.primitive === 'counterStance' && !u.specialized.triggered);
     if (counter?.specialized && !(f.balance && counter.kind === 'ult_macron')) {
@@ -1405,6 +1539,11 @@ export class GameEngine {
       const comboMult = d.ult && o.balance ? 1 : this.getComboMultiplier(o.combo);
       appliedDmg = d.dmg * comboMult;
       o.damageDealt += appliedDmg;
+      if (trial && f.trainingDummy && o.pi === 0 && !d.ult && appliedDmg > 0 &&
+          (source === 'melee' || source === 'projectile')) {
+        this.trainingChallenge = scoreChallenge(trial, { kind: 'land', tick: this.T, combo: o.combo,
+          neutralSpecial: trainingNeutral || (source === 'melee' && o.atk?.spec.moveKind === 'sig' && !o.atk.spec.downSpecial) });
+      }
       this.vibrate(o.pi, d.ult ? 380 : d.heavy ? 200 : 65, d.ult ? 1 : d.heavy ? 0.7 : 0.3, d.ult ? 1 : d.heavy ? 0.85 : 0.15);
 
       if (o.combo >= 2) {
@@ -1990,7 +2129,7 @@ export class GameEngine {
         : f.ai
           ? this.readAIInput(f, o)
           : f.trainingDummy
-            ? { ...EMPTY_INPUT }
+            ? this.trainingDummyInput(f, o)
             : this.onlineCapacity
               ? actionsToInput(this.onlineInputs[f.pi] ?? [])
               : this.readHumanInput(f.pi);
@@ -2562,6 +2701,7 @@ export class GameEngine {
             life: p.life,
             kind: p.kind,
             owner: f,
+            trainingNeutral: sp.moveKind === 'sig' && !sp.downSpecial,
             dir: p.back ? -f.face : f.face,
             d: { ...p, dmg: p.dmg * (sp.balanced ? 1 : f.S.power), heavy: true },
             hit: 0,
@@ -3108,7 +3248,7 @@ export class GameEngine {
       if (!p.hit) {
         for (const o of targets) {
           if (p.done?.includes(o)) continue;
-          if ((p.owner?.moves ? this.collision.bodyTouches(o,this.T,p) : shotTouches(p,o)) && this.hurt(o, p.owner, p.d, p.dir, 'projectile', p)) {
+          if ((p.owner?.moves ? this.collision.bodyTouches(o,this.T,p) : shotTouches(p,o)) && this.hurt(o, p.owner, p.d, p.dir, 'projectile', p, false, p.trainingNeutral)) {
             if (p.kind === 'rocket') {
               sound.explosion();
               this.burst(p.x, p.y, '#ffb030', 26, 8, 28);

@@ -1,3 +1,4 @@
+import { normalizeAIStyle } from './aiStyles';
 import { GameConfig, GamepadBindings, KeyBindings, MatchReplayData, PixelResolutionPreset, PlayerAction, PresidentData } from '../types/game';
 
 export const DEFAULT_P1_KEYS: KeyBindings = {
@@ -71,6 +72,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     voteGainMultiplier: 1.0,
     startFullVote: false,
     aiDifficulty: 1,
+    aiStyle: '',
   },
   audio: {
     masterVolume: 0.8,
@@ -128,7 +130,7 @@ export function loadConfig(): GameConfig {
     const parsed = JSON.parse(raw);
     return {
       video: { ...DEFAULT_CONFIG.video, ...(parsed.video || {}) },
-      match: { ...DEFAULT_CONFIG.match, ...(parsed.match || {}) },
+      match: { ...DEFAULT_CONFIG.match, ...(parsed.match || {}), aiStyle: normalizeAIStyle(parsed.match?.aiStyle) },
       audio: { ...DEFAULT_CONFIG.audio, ...(parsed.audio || {}) },
       controls: {
         ...DEFAULT_CONFIG.controls,

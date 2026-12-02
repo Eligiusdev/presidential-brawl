@@ -103,6 +103,7 @@ type RichFighter struct {
 }
 
 type RichSnapshot struct {
+	RoundID int `json:"roundId,omitempty"`
 	TagAssistTicks *[2]uint8 `json:"tagAssistTicks,omitempty"`
 	TagAssistIDs *[2]string `json:"tagAssistIds,omitempty"`
 	Frame     int `json:"frame,omitempty"`

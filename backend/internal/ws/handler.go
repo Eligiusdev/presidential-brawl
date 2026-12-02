@@ -73,12 +73,7 @@ func (s *Server) ServeWS(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleClose(c *rooms.Client) {
 	room, player := s.Reg.ClientRoom(c)
 	if room != nil && player != nil {
-		room.Mu().Lock()
-		isCurrent := player.WS == c
-		room.Mu().Unlock()
-		if isCurrent {
-			s.remove(room, player, true)
-		}
+		s.remove(room, player, c, true)
 	}
 	s.Reg.ClearClient(c)
 }
@@ -105,19 +100,12 @@ func validClientID(id string) bool {
 }
 
 func (s *Server) publish(room *rooms.Room) {
-	state := room.State()
-	room.Mu().Lock()
-	players := append([]*rooms.Player(nil), room.Players...)
-	room.Mu().Unlock()
-	for _, p := range players {
-		if p != nil && p.WS != nil {
-			_ = p.WS.SendJSON(state)
-		}
-	}
+	state, clients := room.State()
+	for _, client := range clients { _ = client.SendJSON(state) }
 	s.Reg.Notify()
 }
 
-func (s *Server) remove(room *rooms.Room, player *rooms.Player, resume bool) {
+func (s *Server) remove(room *rooms.Room, player *rooms.Player, expected *rooms.Client, resume bool) {
 	room.Mu().Lock()
 	slot := -1
 	for i, p := range room.Players {
@@ -126,7 +114,7 @@ func (s *Server) remove(room *rooms.Room, player *rooms.Player, resume bool) {
 			break
 		}
 	}
-	if slot < 0 {
+	if slot < 0 || player.WS != expected {
 		room.Mu().Unlock()
 		return
 	}
@@ -134,6 +122,7 @@ func (s *Server) remove(room *rooms.Room, player *rooms.Player, resume bool) {
 	player.Input = nil
 	player.Pending = nil
 	player.Ready = false
+	room.PostMatchVotes = [2]string{}
 	if resume {
 		player.LeftAt = time.Now()
 	} else {
@@ -244,6 +233,7 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 				return
 			}
 			prev := player.WS
+			room.PostMatchVotes = [2]string{}
 			player.WS = nil
 			player.Input = nil
 			player.Pending = nil
@@ -517,15 +507,12 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 		if msg.Type == contract.CBan {
 			s.Reg.Ban(clientID)
 		}
-		s.remove(room, target, false)
+		s.remove(room, target, targetWS, false)
 		targetWS.Close(websocket.StatusCode(4003), string(msg.Type))
 
 	case contract.CStart:
-		if slot != room.HostSlot {
-			return
-		}
 		room.Mu().Lock()
-		if room.Match != nil {
+		if slot != room.HostSlot || player.WS != c || room.Match != nil {
 			room.Mu().Unlock()
 			return
 		}
@@ -543,38 +530,37 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 			failure(c, "NOT_READY", "Todos los puestos deben estar conectados y listos.")
 			return
 		}
-		room.Standings = nil
-		room.ChampionSlot = -1
-		room.ChampionNext = 0
-		room.ChampionSize = 0
-		if room.Mode == "champion" && len(activeSlots) >= 2 {
-			room.ChampionSize = len(activeSlots)
-			room.ChampionSlot = activeSlots[0]
-			room.ChampionNext = 1
-			s.startChampionMatchLocked(room, activeSlots)
-		} else {
-			ids := make([]string, len(activeSlots))
-			room.MatchSlots = make([]int, len(activeSlots))
-			for i, si := range activeSlots {
-				ids[i] = room.Players[si].FighterID
-				room.MatchSlots[i] = si
+		s.startMatchLocked(room, activeSlots)
+		room.Mu().Unlock()
+		s.publish(room)
+
+	case contract.CPostMatch:
+		room.Mu().Lock()
+		if len(room.Players) != 2 || room.Standings == nil || msg.RoundID != room.RoundID ||
+			room.Players[0] == nil || room.Players[1] == nil ||
+			room.Players[0].WS == nil || room.Players[1].WS == nil ||
+			room.Players[slot] != player || player.WS != c {
+			room.Mu().Unlock()
+			return
+		}
+		if msg.Choice != "" && msg.Choice != "rematch" && msg.Choice != "reselect" {
+			room.Mu().Unlock()
+			return
+		}
+		room.PostMatchVotes[slot] = msg.Choice
+		if msg.Choice != "" && room.PostMatchVotes[0] == room.PostMatchVotes[1] {
+			if msg.Choice == "rematch" {
+				s.startMatchLocked(room, []int{0, 1})
+			} else {
+				resetToLobbyLocked(room, true)
 			}
-			stage := room.Stage
-			mslots := append([]int(nil), room.MatchSlots...)
-			room.Match = s.CreateMatch(ids, stage, room.Stocks, func(standings []int) {
-				remapped := make([]int, len(standings))
-				for i, st := range standings {
-					if st >= 0 && st < len(mslots) { remapped[i] = mslots[st] } else { remapped[i] = st }
-				}
-				room.Standings = remapped
-			})
 		}
 		room.Mu().Unlock()
 		s.publish(room)
 
 	case contract.CLobby:
 		room.Mu().Lock()
-		if room.Standings == nil || slot != room.HostSlot {
+		if len(room.Players) == 2 || room.Standings == nil || slot != room.HostSlot {
 			room.Mu().Unlock()
 			return
 		}
@@ -592,33 +578,80 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 				return
 			}
 		}
-		room.Match = nil
-		room.ClearRollbackLocked()
-		room.MatchSlots = nil
-		room.Standings = nil
-		room.ChampionSlot = -1
-		room.ChampionNext = 0
-		room.ChampionSize = 0
-		for _, p := range room.Players {
-			if p != nil {
-				p.Ready = false
-				p.Input = nil
-				p.Pending = nil
-			}
-		}
+		resetToLobbyLocked(room, false)
 		room.Mu().Unlock()
 		s.publish(room)
 
 	case contract.CLeave:
-		s.remove(room, player, false)
+		s.remove(room, player, c, false)
 		c.Close(websocket.StatusNormalClosure, "leave")
 	}
+}
+
+// resetRoundLocked clears controls and rollback history but preserves sequence
+// numbering across rounds on each socket.
+func resetRoundLocked(room *rooms.Room) {
+	room.Standings = nil
+	room.PostMatchVotes = [2]string{}
+	room.ClockMS = 0
+	room.ClearRollbackLocked()
+	for _, p := range room.Players {
+		if p == nil { continue }
+		p.Input = nil
+		p.Pending = nil
+		p.InputAt = time.Time{}
+		p.AppliedSeq = p.Seq
+		p.RollbackStreamWS = nil
+		p.RollbackSyncAt = time.Time{}
+		p.RollbackCheckpointAt = time.Time{}
+	}
+}
+
+func resetToLobbyLocked(room *rooms.Room, reselect bool) {
+	resetRoundLocked(room)
+	room.Match = nil
+	room.MatchSlots = nil
+	room.ChampionSlot = -1
+	room.ChampionNext = 0
+	room.ChampionSize = 0
+	for _, p := range room.Players {
+		if p == nil { continue }
+		p.Ready = false
+		if reselect { p.FighterID = "" }
+	}
+}
+
+func (s *Server) startMatchLocked(room *rooms.Room, activeSlots []int) {
+	resetRoundLocked(room)
+	room.ChampionSlot = -1
+	room.ChampionNext = 0
+	room.ChampionSize = 0
+	if room.Mode == "champion" && len(activeSlots) >= 2 {
+		room.ChampionSize = len(activeSlots)
+		room.ChampionSlot = activeSlots[0]
+		room.ChampionNext = 1
+		s.startChampionMatchLocked(room, activeSlots)
+		return
+	}
+	room.RoundID++
+	ids := make([]string, len(activeSlots))
+	room.MatchSlots = slices.Clone(activeSlots)
+	for i, slot := range activeSlots { ids[i] = room.Players[slot].FighterID }
+	room.Match = s.CreateMatch(ids, room.Stage, room.Stocks, func(standings []int) {
+		remapped := make([]int, len(standings))
+		for i, st := range standings {
+			if st >= 0 && st < len(activeSlots) { remapped[i] = activeSlots[st] } else { remapped[i] = st }
+		}
+		room.Standings = remapped
+	})
 }
 
 func (s *Server) startChampionMatchLocked(room *rooms.Room, activeSlots []int) {
 	if room.ChampionNext >= len(activeSlots) || room.ChampionNext < 1 {
 		return
 	}
+	resetRoundLocked(room)
+	room.RoundID++
 	champSlot := room.ChampionSlot
 	challengerSlot := activeSlots[room.ChampionNext]
 	matchSlots := []int{champSlot, challengerSlot}

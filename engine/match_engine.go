@@ -16,6 +16,7 @@ type Config struct {
 	VoteGain float64
 	StartFullVote bool
 	AIDifficulty int
+	AIStyle string `json:",omitempty"` // empty = balanced; pressure | punish | distance
 	Hitstop bool
 	Training bool
 	CampaignRound int
@@ -352,11 +353,17 @@ func (m *Match) aliveOpponent(f *Fighter) *Fighter {
 }
 
 // SetLiveRules is called between ticks for local matches.
-func (m *Match) SetLiveRules(difficulty int, hazard string) bool {
+func (m *Match) SetLiveRules(difficulty int, hazard string, styles ...string) bool {
 	if difficulty < 0 || difficulty > 3 || (hazard != "off" && hazard != "normal" && hazard != "frenetic") { return false }
+	if len(styles) > 1 || (len(styles) == 1 && !validAIStyle(styles[0])) { return false }
+	styleChanged := len(styles) == 1 && m.Cfg.AIStyle != styles[0]
+	if styleChanged { m.Cfg.AIStyle = styles[0] }
 	m.Cfg.AIDifficulty, m.Cfg.Hazard = difficulty, hazard
 	for seat, fighter := range m.Fighters {
-		if fighter.CPU || (m.Tag != nil && m.Tag.Teams[seat].CPU) { fighter.Difficulty = difficulty }
+		if fighter.CPU || (m.Tag != nil && m.Tag.Teams[seat].CPU) {
+			fighter.Difficulty = difficulty
+			if styleChanged { fighter.AICool, fighter.AIStrafe = 0, 0 }
+		}
 	}
 	return true
 }

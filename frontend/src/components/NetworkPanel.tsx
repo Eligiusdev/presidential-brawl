@@ -1,3 +1,5 @@
+import { Field, STRIDE } from '../render/wasmBridge';
+import { TouchResponse } from '../engine/touchResponse';
 import type { createPixiCombat } from '../render/pixiCombat';
 import './OnlineArena.css';
 import { isCompactSnapshot, unpackSnapshot } from '../network/compactSnapshot';
@@ -62,6 +64,10 @@ const roomCodePattern = /^(?:[A-F0-9]{5}|[A-F0-9]{10})$/;
 type Seat = Extract<ServerRoomMessage, { type: 'seat' }>;
 type Samples = { previous: MatchSnapshot; latest: MatchSnapshot; at: number };
 
+const readPose = (fighter: Pick<MatchSnapshot['players'][number], 'atk' | 'dead' | 'stun' | 'dashT'> | undefined, cinematic: boolean) =>
+  !fighter || cinematic || fighter.dead || fighter.stun || fighter.dashT ? 'other'
+    : !fighter.atk ? 'neutral' : fighter.atk.spec.k === 'l' ? 'light' : 'other';
+
 export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, crtClass = '', intent = null, onIntentHandled }: {
   config: GameConfig; onActive: (active: boolean) => void; onOpenConfig: () => void; openSignal?: number; crtClass?: string;
   intent?: OnlineIntent | null; onIntentHandled?: () => void;
@@ -117,6 +123,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const canvas = useRef<HTMLCanvasElement>(null);
   const samples = useRef<Samples | null>(null);
   const [playback] = useState(() => new SnapshotPlayback());
+  const [touchResponse] = useState(() => new TouchResponse());
   const pendingTouches = useRef<{ seq: number; at: number }[]>([]);
   const fighterIds = room?.players.map(player => player?.fighterId ?? '').join(',') ?? '';
   useEffect(() => {
@@ -162,7 +169,11 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     lastSentInput.current = { mask, at: now };
     return seq;
   };
-  const clearInput = () => { pressed.current.clear(); touch.current.clear(); sendInput(); };
+  const clearInput = () => {
+    pressed.current.clear(); touch.current.clear();
+    if (performanceMetricsEnabled) { touchResponse.reset(); pendingTouches.current = []; }
+    sendInput();
+  };
 
   useEffect(() => {
     onActiveRef.current(open);
@@ -249,6 +260,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     let unpacking = false;
     let queuedSnapshot: MessageEvent | null = null;
     let snapshotEpoch = 0;
+    let wireRoom: RoomState | null = null;
     ws.onmessage = event => {
       if (socket.current !== ws) return;
       if (!(event.data instanceof ArrayBuffer) || !isCompactSnapshot(event.data)) {
@@ -346,17 +358,27 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         setCode(data.code);
       }
       if (data.type === 'room') {
+        if (wireRoom?.revision !== undefined && data.revision !== undefined && data.revision <= wireRoom.revision) return;
+        const reset = wireRoom?.playing !== data.playing || wireRoom?.roundId !== data.roundId;
+        wireRoom = data;
         setRoom(data);
-        if (!data.playing) {
+        if (reset) {
           snapshotEpoch++;
           queuedSnapshot = null;
           samples.current = null;
           playback.reset();
           publishedHud.current = null;
+          pendingTouches.current = [];
+          lastSentInput.current = null;
+          jumpSequence.current = -1;
+          pressed.current.clear();
+          touch.current.clear();
           setSnapshot(null);
         }
       }
       if (data.type === 'snapshot') {
+        // A queued frame from an earlier round can arrive after the next room state.
+        if (data.roundId !== undefined && (!wireRoom?.playing || data.roundId !== wireRoom.roundId)) return;
         const last = samples.current?.latest;
         if (last && (data.frame ?? data.tick) <= (last.frame ?? last.tick)) return;
         const at = performance.now();
@@ -590,6 +612,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         }
       }
       let cost: number;
+      let visiblePose: 'neutral' | 'light' | 'other' = 'other';
       if (pixi && readRenderView) {
         const bridgeStart = performance.now();
         const view = rollback?.renderView(buffer.latest.frame ?? 0, now, readRenderView) ?? null;
@@ -597,6 +620,13 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         const drawStart = performance.now();
         if (measuringFrame) samplePerformance(view ? 'bridge' : 'bridgeFallback', drawStart - bridgeStart);
         pixi.app.render();
+        if (performanceMetricsEnabled && showTouch && measuringFrame) {
+          const offset = slot * STRIDE;
+          const pose = view?.[offset + Field.Pose];
+          visiblePose = view && !buffer.latest.cine ? (!view[offset + Field.Active] || pose === 3 || pose === 5
+            ? 'other' : pose === 4 ? 'light' : 'neutral')
+            : readPose(buffer.latest.players.find(p => p.slot === slot), Boolean(buffer.latest.cine));
+        }
         cost = performance.now() - drawStart;
         if (measuringFrame) {
           samplePerformance('pixiDraw', cost);
@@ -615,7 +645,14 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         // positions as in local Versus; the larger arena keeps the room framing.
         if (duel) world.camera = undefined;
         renderer.renderWorld(target, world, config, quality.quality);
+        if (performanceMetricsEnabled && showTouch) {
+          visiblePose = readPose(world.fighters.find(f => f.pi === slot), Boolean(world.cine));
+        }
         cost = performance.now() - start;
+      }
+      if (performanceMetricsEnabled && showTouch && measuringFrame) {
+        const response = touchResponse.rendered(performance.now(), visiblePose);
+        if (response !== undefined) samplePerformance('touchVisual', response);
       }
       if (previousPaint && measuringFrame) {
         quality.record(Math.min(160, now - previousPaint), performance.now() - frameStarted);
@@ -632,6 +669,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       e.preventDefault();
       if (e.repeat) return;
       if (e.type === 'keydown') {
+        if (performanceMetricsEnabled) touchResponse.cancel();
         pressed.current.set(e.code, action);
       }
       else pressed.current.delete(e.code);
@@ -674,7 +712,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       document.removeEventListener('visibilitychange', visibility);
       clearInput();
     };
-  }, [playing, seat, config]);
+  }, [playing, room?.roundId, seat, config]);
 
   const reload = () => {
     const roomCode = currentSeat.current?.code || (roomCodePattern.test(code) ? code : null);
@@ -716,7 +754,13 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       <canvas ref={canvas} data-renderer="canvas" className="pixel-canvas block h-full w-full object-contain" aria-label="Arena multijugador" />
       {showTouch && playing && !recovering && !incompatible && <div data-gamepad-ignore className="network-touch"><TouchControls inline techniques={showTechniques} ultReady={(localFighter?.ultCharge ?? 0) >= 100}
         hasGun={localFighter?.wk === 'mg' || localFighter?.wk === 'rocket'} movement={config.controls.touchMovement} scale={config.controls.touchScale ?? 1} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} dpad={config.controls.touchDpad} onAction={(action, down) => {
-        const touchStarted = performanceMetricsEnabled && down ? performance.now() : null;
+        const touchStarted = performanceMetricsEnabled && down && !document.hidden ? performance.now() : null;
+        if (performanceMetricsEnabled) {
+          if (action === 'light') {
+            if (touchStarted !== null) touchResponse.press(touchStarted, actions().size === 0);
+            else if (!down) touchResponse.release();
+          } else if (down) touchResponse.cancel();
+        }
         if (down) {
           touch.current.add(action);
         } else touch.current.delete(action);
@@ -745,7 +789,28 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           const hp = (samples.current?.latest ?? snapshot)?.players.find(h => h.slot === slot); const fighter = PRESIDENTS_DATA.find(d => d.id === hp?.fighterId);
           return <li key={slot}>J{slot + 1}{fighter ? ` · ${fighter.name}` : ''}</li>;
         })}</ol>}
-        {room.hostSlot === seat.slot && <button onClick={() => send({ type: 'lobby' })}>{room.mode === 'champion' && (room.championNext ?? 0) > 0 && (room.championNext ?? 0) < (room.championSize ?? 0) ? 'Siguiente duelo' : 'Volver a la sala'}</button>}
+        {room.maxPlayers === 2 ? (() => {
+          const connected = room.players.length === 2 && room.players.every(player => player?.connected);
+          const ownChoice = room.postMatchVotes?.[seat.slot];
+          const otherChoice = room.postMatchVotes?.[1 - seat.slot];
+          const disabled = recovering || incompatible || !connected || room.roundId === undefined;
+          const vote = (choice: 'rematch' | 'reselect') => send({
+            type: 'postMatch', roundId: room.roundId, choice: ownChoice === choice ? '' : choice,
+          });
+          const message = !connected ? 'Tu rival se desconectó. Puedes esperar a que vuelva o salir de la sala.'
+            : room.roundId === undefined ? 'Esta versión del servidor no admite revancha en la misma sala.'
+            : ownChoice && otherChoice && ownChoice !== otherChoice ? 'Eligieron opciones distintas. Cambia tu voto para ponerse de acuerdo.'
+            : otherChoice === 'rematch' ? 'Tu rival quiere la revancha.'
+            : otherChoice === 'reselect' ? 'Tu rival quiere cambiar de personaje.'
+            : ownChoice ? 'Esperando la decisión de tu rival.' : 'Los dos deben elegir la misma opción.';
+          return <div className="flex flex-wrap justify-center gap-2" aria-label="Opciones después del duelo">
+            <p className="basis-full text-center text-sm" role="status">{message}</p>
+            <button type="button" className={ownChoice === 'rematch' ? 'console-btn console-btn-primary' : 'console-btn'}
+              disabled={disabled} aria-pressed={ownChoice === 'rematch'} onClick={() => vote('rematch')}>Revancha</button>
+            <button type="button" className={ownChoice === 'reselect' ? 'console-btn console-btn-primary' : 'console-btn'}
+              disabled={disabled} aria-pressed={ownChoice === 'reselect'} onClick={() => vote('reselect')}>Cambiar personaje</button>
+          </div>;
+        })() : room.hostSlot === seat.slot && <button onClick={() => send({ type: 'lobby' })}>{room.mode === 'champion' && (room.championNext ?? 0) > 0 && (room.championNext ?? 0) < (room.championSize ?? 0) ? 'Siguiente duelo' : 'Volver a la sala'}</button>}
       </section>}
     </div>
     <footer>

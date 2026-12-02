@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -61,6 +62,9 @@ type Room struct {
 	ChampionSlot  int
 	ChampionNext  int
 	ChampionSize  int
+	RoundID       int
+	Revision      uint64
+	PostMatchVotes [2]string
 	ClockMS       float64
 	Updated       time.Time
 	mu            sync.Mutex
@@ -69,13 +73,23 @@ type Room struct {
 func (r *Room) MaxPlayers() int { return len(r.Players) }
 func (r *Room) Mu() *sync.Mutex  { return &r.mu }
 
-func (r *Room) State() contract.RoomState {
+// State returns a revisioned, internally consistent broadcast and its recipients.
+func (r *Room) State() (contract.RoomState, []*Client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Revision++
+	clients := make([]*Client, 0, len(r.Players))
+	var votes []string
+	if len(r.Players) == 2 && r.Standings != nil {
+		votes = slices.Clone(r.PostMatchVotes[:])
+	}
 	players := make([]*contract.RoomPlayer, len(r.Players))
 	for i, p := range r.Players {
 		if p == nil {
 			players[i] = nil
 			continue
 		}
+		if p.WS != nil { clients = append(clients, p.WS) }
 		fid := p.FighterID
 		var fighterID *string
 		if fid != "" {
@@ -93,10 +107,11 @@ func (r *Room) State() contract.RoomState {
 	return contract.RoomState{
 		Type: "room", Code: r.Code, HostSlot: r.HostSlot, Stage: r.Stage,
 		MaxPlayers: r.MaxPlayers(), Mode: mode, TeamSize: teamSize, Stocks: r.Stocks, Public: r.Public,
-		Playing: r.Match != nil, Standings: r.Standings,
+		Playing: r.Match != nil, Standings: slices.Clone(r.Standings),
+		RoundID: r.RoundID, Revision: r.Revision, PostMatchVotes: votes,
 		ChampionNext: r.ChampionNext, ChampionSize: r.ChampionSize,
 		Players: players,
-	}
+	}, clients
 }
 
 // RoomSummary is the public information shown in the online rooms browser.

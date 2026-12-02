@@ -177,7 +177,9 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 				ack[i] = -1
 			}
 		}
-		bin, err := encodeSnapshotBinary(room.Match.NetworkSnapshot(ack, room.MatchSlots))
+		snap := room.Match.NetworkSnapshot(ack, room.MatchSlots)
+		snap.RoundID = room.RoundID
+		bin, err := encodeSnapshotBinary(snap)
 		clients := make([]*rooms.Client, 0, len(room.Players))
 		for _, p := range room.Players {
 			if p != nil && p.WS != nil {
@@ -203,8 +205,8 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 			}
 		}
 		if standings != nil {
-			state := room.State()
-			for _, client := range clients {
+			state, recipients := room.State()
+			for _, client := range recipients {
 				_ = client.SendJSON(state)
 			}
 		}
@@ -218,14 +220,7 @@ func heartbeat(reg *rooms.Registry) {
 		cancel()
 	}
 	for _, room := range reg.All() {
-		state := room.State()
-		room.Mu().Lock()
-		players := append([]*rooms.Player(nil), room.Players...)
-		room.Mu().Unlock()
-		for _, p := range players {
-			if p != nil && p.WS != nil {
-				_ = p.WS.SendJSON(state)
-			}
-		}
+		state, clients := room.State()
+		for _, client := range clients { _ = client.SendJSON(state) }
 	}
 }

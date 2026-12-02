@@ -20,6 +20,8 @@ export type HazardFrequency = 'off' | 'normal' | 'frenetic';
 export type ItemSpawnRate = 'off' | 'normal' | 'chaos';
 export type TouchMode = 'auto' | 'on' | 'off';
 
+export type AIStyle = '' | 'pressure' | 'punish' | 'distance';
+
 export type PlayerAction = 'left' | 'right' | 'jump' | 'down' | 'light' | 'heavy' | 'dash' | 'ult' | 'reload' | 'medium' | 'special';
 
 export type KeyBindings = Record<PlayerAction, string[]>;
@@ -51,6 +53,7 @@ export interface GameConfig {
     voteGainMultiplier: number; // 0.5 to 2.0
     startFullVote: boolean;
     aiDifficulty: 0 | 1 | 2 | 3;
+    aiStyle?: AIStyle;
   };
   audio: {
     masterVolume: number;

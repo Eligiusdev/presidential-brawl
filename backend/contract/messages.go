@@ -17,6 +17,7 @@ const (
 	CReady  ClientType = "ready"
 	CStage  ClientType = "stage"
 	CStart  ClientType = "start"
+	CPostMatch ClientType = "postMatch"
 	CLobby     ClientType = "lobby"
 	CLeave     ClientType = "leave"
 	CRoomConfig ClientType = "roomConfig"
@@ -31,6 +32,8 @@ type ClientMessage struct {
 	SyncRequest int `json:"syncRequest,omitempty"`
 	MatchID int `json:"matchId,omitempty"`
 	AfterFrame *int `json:"afterFrame,omitempty"`
+	RoundID    int        `json:"roundId,omitempty"`
+	Choice     string     `json:"choice,omitempty"`
 	Type       ClientType `json:"type"`
 	Protocol   int        `json:"protocol,omitempty"`
 	MaxPlayers int        `json:"maxPlayers,omitempty"`
@@ -71,6 +74,9 @@ type RoomState struct {
 	Stocks       int           `json:"stocks"`
 	Public       bool          `json:"public"`
 	Playing      bool          `json:"playing"`
+	RoundID      int           `json:"roundId,omitempty"`
+	Revision     uint64        `json:"revision,omitempty"`
+	PostMatchVotes []string    `json:"postMatchVotes,omitempty"`
 	Standings    []int         `json:"standings"`
 	ChampionNext int           `json:"championNext,omitempty"`
 	ChampionSize int           `json:"championSize,omitempty"`

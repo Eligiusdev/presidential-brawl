@@ -8,6 +8,12 @@ Los 73 luchadores oficiales tienen atlas y retratos propios. La cuadrícula mues
 
 Consulta los [cuatro movimientos regulares de cada luchador](docs/MOVIMIENTOS-REGULARES.md), organizados por bloque. La [guía anterior](docs/MOVIMIENTOS.md) conserva las fichas de referencia y sus definitivas en esa revisión. También puedes consultarlos desde el selector y el menú de pausa. El [balance competitivo](docs/BALANCE.md) se aplica desde la versión 7 de las repeticiones.
 
+## Practicar y volver a pelear
+
+- **Combate → Entrenamiento → Retos**: Bolívar, Aquiles, Juana, Musashi, Mandela y Kalam tienen tres retos jugables. El progreso se guarda en el dispositivo.
+- **Reglas → Estilo de IA** en los modos locales compatibles: Equilibrada, Presión, Castigo y Distancia. La dificultad regula la cadencia y las oportunidades que deja pasar la CPU; no multiplica el daño de sus golpes.
+- En duelos online de dos jugadores, ambos pueden elegir **Revancha** para conservar luchadores y escenario, o **Cambiar personaje** para regresar juntos al selector de la misma sala. Cuando eligen distinto, el duelo no avanza.
+
 ## Piloto de Aquiles
 
 Selecciona a Aquiles en Combate Versus para ver la nueva guardia y jugar con el atlas. La guía reúne los movimientos, archivos modificados, pruebas y pasos para migrar otro personaje. [Guía del piloto](docs/AQUILES.md)
@@ -44,6 +50,8 @@ npm run dev
 Vite sirve la interfaz en el puerto 3000 y reenvía HTTP y WebSocket bajo `/api` al backend en el puerto 3001. No ejecutes `npm start` al mismo tiempo que Vite en el puerto 3000.
 
 ## Medir rendimiento en un teléfono
+
+Para comparar Wi‑Fi y datos en dos teléfonos, usa el [protocolo de prueba móvil](docs/PRUEBA-MOVIL.md). El diagnóstico detallado también permite copiar un resumen sin datos personales.
 
 Abre el juego con `?perf=1` en la URL. Usa `&perf=1` si ya abriste un enlace de sala. El diagnóstico dentro del combate en línea muestra mediana (p50) y p95 del ping WebSocket, toque → confirmación, intervalo entre estados recibidos y tiempo de cuadro, junto a los FPS típicos. Un guion significa que todavía no hay muestra. El HUD muestra el último ping válido incluso sin el modo diagnóstico. Reinicia la medición entre escenarios.
 

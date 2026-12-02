@@ -13,6 +13,8 @@ export interface RoomPlayer {
   connected: boolean;
   ping: number;
 }
+export type PostMatchChoice = "rematch" | "reselect";
+
 export interface RoomState {
   type: 'room';
   code: string;
@@ -25,6 +27,9 @@ export interface RoomState {
   public?: boolean;
   playing: boolean;
   standings: number[] | null;
+  roundId?: number;
+  revision?: number;
+  postMatchVotes?: [PostMatchChoice | "", PostMatchChoice | ""];
   championNext?: number;
   championSize?: number;
   players: Array<RoomPlayer | null>;
@@ -37,6 +42,7 @@ type WireUltimate = Omit<RenderUltEffect, 'f' | 'o'> & { f: number; o: number };
 
 export interface MatchSnapshot {
   type: 'snapshot';
+  roundId?: number;
   tagAssistTicks?: [number, number];
   tagAssistIds?: [string, string];
   // Calls to Step, including hitstop, on servers that expose the timeline.

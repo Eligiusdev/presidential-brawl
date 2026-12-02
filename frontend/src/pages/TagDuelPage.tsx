@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
 import { VictoryShowcase } from '../components/VictoryShowcase';
 import { TouchControls } from '../components/TouchControls';
+import { AI_STYLES, normalizeAIStyle } from '../config/aiStyles';
 import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS } from '../config/defaultConfig';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { FighterSelectionCard } from '../components/FighterSelectionCard';
@@ -29,20 +30,27 @@ bindings.set('BracketLeft', { seat: 1, action: 'assist1' });
 bindings.set('BracketRight', { seat: 1, action: 'assist2' });
 
 export function TagDuelPage() {
+  const { config, updateConfig } = useGame();
+  const { controls, match: savedRules } = config;
+  const aiStyle = normalizeAIStyle(savedRules.aiStyle);
   const [teams, setTeams] = useState<Teams>([['bolivar', 'lincoln', 'aquiles'], ['washington', 'musashi', 'juana']]);
   const [stage, setStage] = useState(0);
   const [solo, setSolo] = useState(true);
   const [match, setMatch] = useState<Settings | null>(null);
   const [preview, setPreview] = useState({ seat: 0, slot: 0 });
-  const [difficulty, setDifficulty] = useState(1);
+  const [difficulty, setDifficulty] = useState<number>(savedRules.aiDifficulty);
   const [hazards, setHazards] = useState<HazardFrequency>('normal');
-  const rules = useRef({ difficulty, hazards });
-  rules.current = { difficulty, hazards };
+  const rules = useRef({ difficulty, hazards, aiStyle });
+  rules.current = { difficulty, hazards, aiStyle };
   const rulesFields = <fieldset className="my-2 grid gap-2">
     <legend className="font-semibold">Reglas</legend>
     <label>Dificultad de la IA <select className="ml-2 bg-[#172a43]" value={difficulty}
       onChange={event => setDifficulty(Number(event.target.value))}>
       {['Novato', 'Competitiva', 'Leyenda', 'Brutal'].map((label, index) => <option key={label} value={index}>{label}</option>)}
+    </select></label>
+    <label>Estilo de la IA <select className="ml-2 bg-[#172a43]" value={aiStyle}
+      onChange={event => updateConfig({ ...config, match: { ...savedRules, aiStyle: normalizeAIStyle(event.target.value) } })}>
+      {AI_STYLES.map(style => <option key={style.id} value={style.id}>{style.name}</option>)}
     </select></label>
     <label>Peligros del escenario <select className="ml-2 bg-[#172a43]" value={hazards}
       onChange={event => setHazards(event.target.value as HazardFrequency)}>
@@ -61,7 +69,6 @@ export function TagDuelPage() {
   const winnerFighter = PRESIDENTS_DATA.find(item => item.id === winnerId);
   const arena = useRef<HTMLDivElement>(null);
   const touch = useRef(new Set<Action>());
-  const { config: { controls } } = useGame();
   const touchDevice = controls.touchMode === 'on' ||
     (controls.touchMode !== 'off' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
 
@@ -110,7 +117,7 @@ export function TagDuelPage() {
       const readScene = wasm.onlineRenderView;
       if (!readTeam || !readScene) throw Error('El Duelo 3v3 requiere la versión actual de Wasm.');
       const id = wasm.create(match.teams.flat(), match.stage, Date.now() & 0x7fffffff, {
-        mode: match.solo ? 'tag-solo' : 'tag', items: 'off', hazard: rules.current.hazards, aiDifficulty: rules.current.difficulty, hitstop: true,
+        mode: match.solo ? 'tag-solo' : 'tag', items: 'off', hazard: rules.current.hazards, aiDifficulty: rules.current.difficulty, aiStyle: rules.current.aiStyle, hitstop: true,
       });
       if (typeof id !== 'number' || id < 1) throw Error('No se pudo crear el duelo.');
       free = () => wasm.free(id);
@@ -132,8 +139,8 @@ export function TagDuelPage() {
       let appliedRules = rules.current;
       const frame = (now: number) => {
         const selected = rules.current;
-        if (selected.difficulty !== appliedRules.difficulty || selected.hazards !== appliedRules.hazards) {
-          wasm.setRules?.(id, selected.difficulty, selected.hazards);
+        if (selected.difficulty !== appliedRules.difficulty || selected.hazards !== appliedRules.hazards || selected.aiStyle !== appliedRules.aiStyle) {
+          wasm.setRules?.(id, selected.difficulty, selected.hazards, selected.aiStyle);
           appliedRules = selected;
         }
         if (pause.current) {

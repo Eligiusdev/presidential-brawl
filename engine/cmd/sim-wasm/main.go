@@ -28,6 +28,7 @@ type createOpts struct {
 	StartFullVote bool   `json:"startFullVote"`
 	CPUOpponent bool `json:"cpuOpponent"`
 	AIDifficulty  *int    `json:"aiDifficulty"`
+	AIStyle string `json:"aiStyle"`
 	Hitstop       bool   `json:"hitstop"`
 	CampaignRound int    `json:"campaignRound"`
 }
@@ -58,6 +59,9 @@ func main() {
 				if o.VoteGain > 0 { cfg.VoteGain = o.VoteGain }
 				cfg.StartFullVote = o.StartFullVote
 				if o.AIDifficulty != nil { cfg.AIDifficulty = min(3, max(0, *o.AIDifficulty)) }
+				switch o.AIStyle {
+				case "pressure", "punish", "distance": cfg.AIStyle = o.AIStyle
+				}
 				cpuOpponent = o.CPUOpponent
 				cfg.Hitstop = o.Hitstop
 				cfg.CampaignRound = o.CampaignRound
@@ -85,9 +89,10 @@ func main() {
 	}))
 
 	js.Global().Set("pbSimSetRules", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		if len(args) != 3 { return false }
+		if len(args) != 3 && len(args) != 4 { return false }
 		m := matches[args[0].Int()]
 		if m == nil { return false }
+		if len(args) == 4 { return m.SetLiveRules(args[1].Int(), args[2].String(), args[3].String()) }
 		return m.SetLiveRules(args[1].Int(), args[2].String())
 	}))
 

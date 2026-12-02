@@ -1,4 +1,4 @@
-type Sample = 'rtt' | 'wireSnapshot' | 'frame' | 'render' | 'simulation' | 'touch' | 'ack' | 'snapshot' | 'rollback' | 'network' | 'unpack' | 'bridge' | 'bridgeFallback' | 'pixiDraw' | 'pixiFrame';
+type Sample = 'rtt' | 'wireSnapshot' | 'frame' | 'render' | 'simulation' | 'touch' | 'touchVisual' | 'ack' | 'snapshot' | 'rollback' | 'network' | 'unpack' | 'bridge' | 'bridgeFallback' | 'pixiDraw' | 'pixiFrame';
 const params = typeof location === 'undefined' ? undefined : new URLSearchParams(location.search);
 const enabled = params?.get('perf') === '1';
 export const performanceMetricsEnabled = enabled;

@@ -76,6 +76,12 @@ func (m *Match) aiInput(f *Fighter) []string {
 
 	// Pursuit and elevation continue independently of the attack decision cadence.
 	if dy < -54 {
+		if m.Cfg.AIStyle == "distance" && dist < 180 {
+			if dist < 140 && canMove(-dir) {
+				return []string{retreat}
+			}
+			return nil
+		}
 		if f.On && !f.Cur.Jump {
 			return []string{approach, "jump"}
 		}
@@ -85,7 +91,14 @@ func (m *Match) aiInput(f *Fighter) []string {
 		return []string{approach}
 	}
 	if dy > 58 && f.On && f.Pl != nil {
+		if m.Cfg.AIStyle == "distance" && dist < 180 {
+			return nil
+		}
 		return []string{"down", approach}
+	}
+
+	if m.Cfg.AIStyle != "" {
+		return m.styledAI(f, o, random, difficulty, dir, dist, dy, canMove)
 	}
 
 	if f.AICool > 0 {
@@ -149,6 +162,125 @@ func (m *Match) aiInput(f *Fighter) []string {
 		return []string{approach}
 	}
 	return nil
+}
+
+// The balanced default remains byte-for-byte compatible for online checkpoints.
+// Human seats never call styledAI; the only randomness is the fighter's saved RNG.
+func validAIStyle(style string) bool {
+	switch style {
+	case "", "pressure", "punish", "distance":
+		return true
+	default:
+		return false
+	}
+}
+
+func opponentRecovering(atk *ActiveAtk) bool {
+	if atk == nil || atk.Spec == nil {
+		return false
+	}
+	last := 0
+	for _, p := range atk.Spec.Ph {
+		if len(p.A) == 2 && p.HB != nil {
+			last = max(last, p.A[1])
+		}
+	}
+	for _, shot := range atk.Spec.Sp {
+		last = max(last, shot.T)
+	}
+	return atk.T > max(last, atk.Spec.Dur/3)
+}
+
+func (m *Match) styledAI(f, o *Fighter, random *rng.RNG, difficulty, dir int, distance, dy float64, canMove func(int) bool) []string {
+	style := m.Cfg.AIStyle
+	approach, retreat := directionAction(dir), directionAction(-dir)
+	aligned := math.Abs(dy) < 44 && o.Inv == 0
+	projectile := f.D != nil && f.D.Moves != nil && f.D.Moves.Neutral != nil && len(f.D.Moves.Neutral.Sp) > 0
+	punish := opponentRecovering(o.Atk) || o.Stun > 3
+	dashRoom := f.CX() + float64(dir)*136
+	canDashIn := f.Pl == nil && f.On && dashRoom > m.Main.X+20 && dashRoom < m.Main.X+m.Main.W-20
+	pace := func() []string {
+		switch style {
+		case "pressure":
+			if distance > 44 && canMove(dir) {
+				return []string{approach}
+			}
+		case "punish":
+			if distance < 89 && !punish && canMove(-dir) {
+				return []string{retreat}
+			}
+			if (distance > 138 || (punish && distance > 55)) && canMove(dir) {
+				return []string{approach}
+			}
+		case "distance":
+			if distance < 140 && canMove(-dir) {
+				return []string{retreat}
+			}
+			if distance > 264 && canMove(dir) {
+				return []string{approach}
+			}
+		}
+		return nil
+	}
+	if f.AICool > 0 {
+		f.AICool--
+		return pace()
+	}
+	// Difficulty changes reaction delay and missed openings, never attack damage.
+	f.AICool = 16 - 3*difficulty + random.Int(6)
+	if random.Int(10) < 4-difficulty {
+		return pace()
+	}
+	if f.Wpn > 0 && f.Ammo <= 0 && f.ReloadT <= 0 {
+		return []string{"reload"}
+	}
+	if f.Face != dir && canMove(dir) {
+		return []string{approach}
+	}
+	if aligned {
+		if f.Vote >= 100 && distance < 210 && m.Cine == nil && m.Telegraph == nil &&
+			(style != "punish" || punish) && (style != "distance" || distance > 95) {
+			return []string{"ult"}
+		}
+		switch style {
+		case "pressure":
+			f.AICool = max(4, f.AICool-3)
+			if distance < 92 {
+				if random.Int(4) == 0 {
+					return []string{"heavy"}
+				}
+				return []string{"light"}
+			}
+			if distance > 130 && distance < 290 && f.DashCD <= 0 && canDashIn {
+				return []string{approach, "dash"}
+			}
+		case "punish":
+			if distance < 103 && punish {
+				return []string{"heavy"}
+			}
+			if distance < 85 && canMove(-dir) {
+				return []string{retreat}
+			}
+			// Occasionally challenge a waiting opponent; do not make CPU mirrors freeze.
+			if distance < 145 && random.Int(8) == 0 && canMove(dir) {
+				return []string{approach, "light"}
+			}
+		case "distance":
+			if f.Wpn > 0 && f.Ammo > 0 && f.GunCD <= 0 && distance >= 115 && distance < 350 {
+				return []string{"light"}
+			}
+			if projectile && distance >= 115 && distance < 290 {
+				return []string{"heavy"}
+			}
+			if distance < 94 && !canMove(-dir) {
+				return []string{"light"}
+			}
+			if !projectile && distance < 190 && random.Int(4) == 0 && canMove(dir) {
+				return []string{approach, "heavy"}
+			}
+		}
+	}
+	return pace()
 }
 
 func directionAction(direction int) string {
