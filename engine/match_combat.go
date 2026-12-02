@@ -715,7 +715,10 @@ func (m *Match) updateProjectiles() {
 					p.Owner = u.F; p.VX = -p.VX; p.Dir = -p.Dir
 					p.OwnerColor = u.Spec.Colors[0]; p.OwnerHighlight = u.Spec.Colors[1]
 					p.Hit = 0; p.Done = map[int]bool{}
-					u.Specialized.Triggered = true; u.T = 0
+					if !u.Specialized.Triggered {
+						u.Specialized.Triggered = true
+						u.T = 0
+					}
 				} else {
 					m.Projectiles = append(m.Projectiles[:i], m.Projectiles[i+1:]...)
 				}

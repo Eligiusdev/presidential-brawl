@@ -5,7 +5,7 @@ import type { PresidentData } from '../types/game';
 type Point = readonly [x: number, y: number];
 type Shape = 'orb' | 'beam' | 'slash' | 'ground' | 'ring' | 'block';
 type Anchor = 'caster' | 'target' | 'center';
-type Flags = 'pull' | 'slow' | 'clear' | 'reflect' | 'heal' | 'gravity' | 'guard' | 'speed' | 'launch';
+type Flags = 'pull' | 'slow' | 'clear' | 'reflect' | 'heal' | 'gravity' | 'guard' | 'speed' | 'launch' | 'late';
 
 interface Profile {
   anchor: Anchor;
@@ -46,7 +46,7 @@ define('alejandro','target','beam',[[0,0],[0,0]],'Un solo tajo vertical cae sobr
 define('sucre','target','ring',[[-.62,.18],[0,-.58],[.62,.18],[0,0]],'Marca una pinza triangular. Los primeros impactos atraen hacia el centro para preparar el remate.','pull');
 define('aquiles','caster','slash',[[0,0],[.21,-.1],[.5,.05],[1.05,0]],'El aura aumenta la velocidad y la embestida termina con una lanza solar.','speed');
 define('ohiggins','caster','beam',[[.12,.10],[.47,.10],[.56,-.49],[.59,-.96]],'Avanza y convierte el final de la carga en un lanzador vertical.');
-define('milei','target','slash',[[-.57,0],[.33,-.44],[-.39,-.56],[.4,-.34],[-.23,-.26],[0,0]],'Una entrada veloz enlaza cortes a distintas alturas.');
+define('milei','target','slash',[[-.58,.14],[.58,.14],[.24,-.57],[-.27,-.57],[0,0]],'Atraviesa la marca a ras del suelo, vuelve por arriba y remata en el centro.','speed');
 define('artigas','target','ring',[[.48,.2],[-.4,-.15],[.35,.11],[-.21,-.18],[0,0]],'Las boleadoras rodean la marca en zigzag y arrastran al rival hacia ella sin mover a Artigas.','pull');
 define('musashi','target','slash',[[-.56,.21],[.56,-.48],[.56,.18],[-.56,-.48],[0,0]],'Cruza la marca con desplazamientos rápidos en X y remata en el centro.','speed');
 define('elcid','caster','ground',[[.08,.18],[.46,.18],[.82,.18],[1.14,.18]],'Una llamarada baja avanza sin arrastrar al luchador. Salta para esquivarla.');
@@ -59,13 +59,13 @@ define('ricaurte','caster','ring',[[0,0]],'Una mecha visible arde durante 0.65 s
 define('juarez','caster','ring',[[0,0],[0,0]],'El decreto fija un círculo en el punto de activación y prolonga el aturdimiento de quienes entren.','slow');
 define('degaulle','caster','beam',[[.1,-.72],[.33,-.53],[.62,-.68],[1.03,-.49]],'Una transmisión recorre el frente a media altura y cubre los saltos de aproximación.');
 define('sarmiento','target','orb',[[.47,0],[0,-.54],[-.47,0],[0,.43],[0,0]],'Un remolino de páginas gira alrededor de una marca y concluye con una pluma.','pull');
-define('vargas','caster','ground',[[.1,.22],[.31,.22],[.53,.22],[.82,.22]],'El acero fundido ocupa el suelo y termina en un estallido.');
+define('vargas','caster','ground',[[.2,.23],[.5,.23],[.78,.23],[.78,.23]],'El acero fundido avanza por el suelo y se queda al frente, donde puede golpear varias veces.');
 define('petro','target','beam',[[-.55,.2],[.55,.2],[0,.08],[0,-.24]],'Dos corrientes laterales convergen en un géiser que lanza al rival verticalmente en el remate.','launch');
 define('chirac','target','block',[[0,-.96],[0,-.96],[0,.16]],'Un tótem cae sobre la marca y el impacto final lanza al rival hacia arriba.','launch');
 define('batlle','target','beam',[[0,-.48],[.36,-.29],[.48,0],[.36,.29],[0,.48],[-.36,.29],[-.48,0],[-.36,-.29],[0,-.48]],'La manecilla gira alrededor de la marca y prolonga el aturdimiento al acertar.','slow');
 define('santos','caster','ring',[[0,0],[0,0]],'La campana cubre el punto de activación y elimina los proyectiles enemigos que atraviesan su zona.','clear');
-define('kubitschek','target','ring',[[0,.42],[0,-.51]],'Una cúpula eleva y la segunda golpea desde arriba.');
-define('lula','target','block',[[-.75,0],[.75,0],[-.18,0],[.18,0],[0,-.24]],'Dos prensas se cierran sobre la marca y rematan con un lanzamiento.');
+define('kubitschek','target','orb',[[-.36,.32],[-.36,-.35],[.36,-.35],[.36,.32]],'La primera cúpula sube por un flanco. La segunda cae por el lado opuesto.');
+define('lula','target','block',[[-.58,0],[-.24,0],[.57,0],[.24,0],[0,0]],'Las prensas se cierran desde ambos lados: el primer impacto atrae y el remate lanza hacia arriba.','pull','launch');
 define('policarpa','target','slash',[[-.45,-.21],[.45,.24],[.31,-.34],[-.31,.28],[0,0]],'El hilo de plata atrae hacia dos cruces de daga.','pull');
 define('masaryk','target','beam',[[.52,0],[.26,-.45],[-.26,-.45],[-.52,0],[-.26,.45],[.26,.45],[.52,0]],'Rayos de reloj giran alrededor de una marca que atrae al rival.','pull');
 
@@ -75,8 +75,8 @@ define('alfaro','caster','block',[[.15,.16],[.53,.16],[.39,-.31],[.88,-.31],[.74
 define('espartaco','caster','ground',[[.1,.1],[.35,.17],[.61,.15],[.91,.15]],'Cuatro siluetas avanzan en fila tras romperse la cadena.');
 define('washington','caster','ground',[[.07,.33],[.44,.31],[.74,.27],[1.21,.05]],'El rompehielos cubre el carril bajo, despeja proyectiles y prolonga el aturdimiento al conectar.','slow','clear');
 define('biden','caster','block',[[.05,-.36],[.51,-.36],[.99,-.36],[1.4,-.36]],'Un expreso recorre una altura intermedia.');
-define('kast','caster','block',[[.08,0],[.39,0],[.72,0],[1.03,0]],'Una falange avanza y devuelve proyectiles.','reflect');
-define('mujica','caster','block',[[0,.15],[.23,-.28],[.61,-.69],[.97,-.23],[1.18,.12]],'Un vehículo toma una rampa y aturde al aterrizar.','slow');
+define('kast','caster','block',[[.08,0],[.39,0],[.72,0],[1.03,0]],'La falange devuelve proyectiles enemigos mientras avanza por el carril bajo. Los rebotes no prolongan su duración.','reflect');
+define('mujica','caster','ground',[[0,-.62],[.88,-.37],[1.02,.23],[1.02,.23]],'El Fusca toma una rampa y golpea al aterrizar. El impacto prolonga el aturdimiento.','slow','late');
 define('walesa','caster','block',[[.08,-.78],[.39,-.78],[.78,-.78],[.78,.12]],'Una grúa barre arriba y deja caer la carga.');
 define('sankara','caster','beam',[[.2,.25],[.46,.13],[.75,0],[1.12,-.19]],'Baobabs plantados en secuencia se alzan a distintas alturas.');
 
@@ -126,7 +126,7 @@ const tempos = {
 const laneHeights: Record<string, number | undefined> = {
   washington: 54, espartaco: 55, biden: 132, kast: 70, alfaro: 75,
 };
-const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende']);
+const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende', 'vargas', 'mujica', 'kubitschek']);
 
 export function ultimateLaneHeight(id: string) {
   return laneHeights[id.replace(/^ult_/, '')];

@@ -3,12 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../engine"
 runner="$(go env GOROOT)/lib/wasm/go_js_wasm_exec"
-if ! native_log=$(go test -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity|RosterUltimateRollback|PetroFinisherLaunchesVertically|BukeleDetonationWaitsAtMarkedPoint|KennedyGravityEndsWithUltimate|MacronShieldMovesAndDoesNotRefreshOnContact)$' -count=1 -v .); then
+if ! native_log=$(go test -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity|RosterUltimateRollback|PetroFinisherLaunchesVertically|BukeleDetonationWaitsAtMarkedPoint|KennedyGravityEndsWithUltimate|MacronShieldMovesAndDoesNotRefreshOnContact|KastReflectsWithoutRestartingUltimate)$' -count=1 -v .); then
   printf '%s\n' "$native_log" >&2
   exit 1
 fi
 printf '%s\n' "$native_log"
-if ! wasm_log=$(GOOS=js GOARCH=wasm go test -exec "$runner" -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity|RosterUltimateRollback|PetroFinisherLaunchesVertically|BukeleDetonationWaitsAtMarkedPoint|KennedyGravityEndsWithUltimate|MacronShieldMovesAndDoesNotRefreshOnContact)$' -count=1 -v .); then
+if ! wasm_log=$(GOOS=js GOARCH=wasm go test -exec "$runner" -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity|RosterUltimateRollback|PetroFinisherLaunchesVertically|BukeleDetonationWaitsAtMarkedPoint|KennedyGravityEndsWithUltimate|MacronShieldMovesAndDoesNotRefreshOnContact|KastReflectsWithoutRestartingUltimate)$' -count=1 -v .); then
   printf '%s\n' "$wasm_log" >&2
   exit 1
 fi
@@ -51,8 +51,8 @@ done
 
 native_roster=$(sed -n 's/.*roster-ultimate-hash-//p' <<<"$native_log")
 wasm_roster=$(sed -n 's/.*roster-ultimate-hash-//p' <<<"$wasm_log")
-if [[ $(wc -l <<<"$native_roster") -ne 36 || "$native_roster" != "$wasm_roster" ]]; then
+if [[ $(wc -l <<<"$native_roster") -ne 42 || "$native_roster" != "$wasm_roster" ]]; then
   printf 'Roster ultimate parity mismatch\n' >&2
   exit 1
 fi
-printf 'Roster ultimate parity verified for thirty-six fighters\n'
+printf 'Roster ultimate parity verified for forty-two fighters\n'

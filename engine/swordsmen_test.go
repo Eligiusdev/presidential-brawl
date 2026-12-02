@@ -42,6 +42,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"macron", "counterStance", "ring", "clear"},
 		{"mitterrand", "arenaEffect", "beam", ""},
 		{"allende", "arenaEffect", "ground", ""},
+		{"lula", "spawnZone", "block", "launch"},
+		{"vargas", "spawnZone", "ground", ""},
+		{"kubitschek", "arenaEffect", "orb", ""},
+		{"mujica", "arenaEffect", "ground", "late"},
+		{"kast", "spawnEntity", "block", "reflect"},
+		{"milei", "dashStrike", "slash", "speed"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -147,5 +153,22 @@ func TestMacronShieldMovesAndDoesNotRefreshOnContact(t *testing.T) {
 	m.updateProjectiles()
 	if len(m.Projectiles) != 0 || u.T != 20 {
 		t.Fatal("shield must destroy the projectile without resetting its duration")
+	}
+}
+
+func TestKastReflectsWithoutRestartingUltimate(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"kast", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	u.T = 20
+	m.advanceSpecialized(u, m.Fighters[0], m.Fighters[1])
+	p := &Projectile{X: u.Specialized.Point.X, Y: u.Specialized.Point.Y, W: 12, H: 12, VX: -2, Dir: -1, Owner: 1, Life: 30}
+	m.addProjectile(p)
+	m.updateProjectiles()
+	if len(m.Projectiles) != 1 || p.Owner != 0 || p.VX != 2 || u.T != 20 {
+		t.Fatal("expected reflected projectile and unchanged ultimate timer")
 	}
 }

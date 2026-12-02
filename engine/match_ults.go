@@ -357,6 +357,7 @@ func (m *Match) advanceSpecialized(u *UltEffect, f, o *Fighter) {
 		if u_.Spec.Hits == 1 {
 			need := .65
 			if prof.Tempo != nil { need = .38 }
+			if hasFlag(u, "late") { need = .72 }
 			damageActive = progress >= need
 		} else {
 			need := .25
