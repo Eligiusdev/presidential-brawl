@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { performanceSummary } from '../engine/performanceMetrics';
+import { performanceDetailsEnabled, performanceSummary } from '../engine/performanceMetrics';
 
 const read = () => performanceSummary();
 const latency = (sample?: ReturnType<typeof read>[string]) =>
   sample ? `${sample.p50} / ${sample.p95} ms` : '—';
 
 export function OnlineDiagnostics() {
+  return performanceDetailsEnabled ? null : <CompactOnlineDiagnostics />;
+}
+
+function CompactOnlineDiagnostics() {
   const [stats, setStats] = useState<ReturnType<typeof read>>({});
   useEffect(() => {
     const refresh = () => { if (!document.hidden) setStats(read()); };

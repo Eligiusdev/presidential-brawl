@@ -190,7 +190,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     if (rawPath === '/config') return;
 
-    if (rawPath === '/combat' || rawPath === '/gallery' || rawPath === '/online' || rawPath === '/tag') {
+    if (rawPath === '/combat' || rawPath === '/gallery' || rawPath === '/online' || rawPath === '/tag' || rawPath === '/beta') {
       const cur = screenRef.current;
       if (cur !== 'TITLE') {
         if (cur === 'PLAYING' || cur === 'PAUSED' || cur === 'VS') {
@@ -280,7 +280,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const loc = locationRef.current;
     const curPath = normPath(loc.pathname);
     if (curPath === '/config') return;
-    const menuPaths = ['/', '/combat', '/gallery', '/online', '/tag'];
+    const menuPaths = ['/', '/combat', '/gallery', '/online', '/tag', '/beta'];
     const viewPaths = ['/select', '/play', '/replay', '/result'];
     const legacyPath = curPath === '/visualizar' || curPath.startsWith('/room/') || /^\/result\/(defeat|censure|champion)$/.test(curPath);
     if (!screenChanged && screen === 'TITLE' && (viewPaths.includes(curPath) || legacyPath)) return;
@@ -457,7 +457,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     engine.updateConfig(config);
     engine.startAttractScene();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (onlineActive.current || configOpenRef.current || matchConfigOpenRef.current) return;
+      if (onlineActive.current || configOpenRef.current || matchConfigOpenRef.current || normPath(locationRef.current.pathname) === "/beta") return;
       if (screenRef.current === 'REPLAY') {
         if (!e.repeat && (e.code === 'Space' || e.code === 'KeyP')) { e.preventDefault(); setReplayPaused((p) => !p); }
         else if (!e.repeat && e.code === 'Escape') { e.preventDefault(); setReplayPaused((p) => !p); }
@@ -477,7 +477,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     let lastPaint = 0, nextPaintAt = 0, lastScreen = '', backdropStage = '', backdropNight = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const rawDt = now - last; last = now; if (onlineActive.current || normPath(locationRef.current.pathname) === "/tag") return;
+      const rawDt = now - last; last = now; if (onlineActive.current || ["/tag", "/beta"].includes(normPath(locationRef.current.pathname))) return;
       acc += Math.min(50, Math.max(0, rawDt));
       const curScreen = screenRef.current;
       const isAttract = curScreen === 'TITLE' || curScreen === 'SELECT';

@@ -1,3 +1,4 @@
+import { localVersusCamera } from './versusCamera';
 import { paintIllustratedPlatform } from './platformArt';
 import { markOnlinePerformance, performanceMetricsEnabled } from './performanceMetrics';
 import { fullQuality, type RenderQuality } from './renderPerformance';
@@ -2035,39 +2036,11 @@ export class PixelRenderer extends LegacyFighterGeometry {
       this.camZoom = Math.min(world.camera.zoom, this.camZoom + (world.camera.zoom - this.camZoom) * .10);
       return;
     }
-    const alive = world.fighters.filter((f) => f.dead <= 0);
-    if (alive.length === 0) {
-      this.camX += (720 - this.camX) * 0.1;
-      this.camY += (425 - this.camY) * 0.1;
-      this.camZoom += (1.1 - this.camZoom) * 0.1;
-      return;
-    }
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const f of alive) {
-      const fx = clamp(f.cx, -120, 1560);
-      const fy = clamp(f.y + f.h * 0.5, -140, 820);
-      minX = Math.min(minX, fx);
-      maxX = Math.max(maxX, fx);
-      minY = Math.min(minY, fy);
-      maxY = Math.max(maxY, fy);
-    }
-    const spanX = Math.max(540, maxX - minX + 420);
-    const spanY = Math.max(305, maxY - minY + 280);
-    const targetZoom = clamp(Math.min(1440 / spanX, 810 / spanY), 0.82, 2.15);
-
-    const midX = (minX + maxX) * 0.5 * 0.82 + 720 * 0.18;
-    const midY = (minY + maxY) * 0.5 * 0.78 + 425 * 0.22 - 20;
-    const halfViewW = 720 / targetZoom;
-    const halfViewH = 405 / targetZoom;
-    const targetX = clamp(midX, Math.min(720, halfViewW - 140), Math.max(720, 1580 - halfViewW));
-    const targetY = clamp(midY, Math.min(405, halfViewH - 180), Math.max(405, 860 - halfViewH));
-
-    this.camX += (targetX - this.camX) * 0.12;
-    this.camY += (targetY - this.camY) * 0.12;
-    this.camZoom += (targetZoom - this.camZoom) * 0.1;
+    const target = localVersusCamera(world.fighters);
+    const ease = target.active ? .12 : .1;
+    this.camX += (target.x - this.camX) * ease;
+    this.camY += (target.y - this.camY) * ease;
+    this.camZoom += (target.zoom - this.camZoom) * .1;
   }
 
   private sx(v: number): number {

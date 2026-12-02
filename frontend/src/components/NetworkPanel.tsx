@@ -1,4 +1,5 @@
 import type { createPixiCombat } from '../render/pixiCombat';
+import './OnlineArena.css';
 import { isCompactSnapshot, unpackSnapshot } from '../network/compactSnapshot';
 import { LiveRollback, type SyncReply } from '../network/liveRollback';
 import { encodeBinaryInput, inputIsDue, inputMask, techniqueInputMask, type SentInput } from '../network/binaryInput';
@@ -20,6 +21,7 @@ import { worldFromRich } from '../sim/wasmWorld';
 import { OnlineMatchHUD } from './OnlineMatchHUD';
 import { OnlineDiagnostics } from './OnlineDiagnostics';
 import { RoomPing } from '../network/roomPing';
+import { shouldPublishOnlineHud } from '../network/onlineHudState';
 import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
 import { roomInviteUrl, roomSocketUrl, type OnlineIntent } from '../network/roomClient';
 import { getClientId, getPlayerName } from '../network/playerIdentity';
@@ -93,7 +95,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const [busy, setBusy] = useState(false);
   const [pingMs, setPingMs] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<MatchSnapshot | null>(null);
-  const publishedHud = useRef<{ snapshot: MatchSnapshot; at: number } | null>(null);
+  const publishedHud = useRef<MatchSnapshot | null>(null);
   const roomRef = useRef(room);
   roomRef.current = room;
   const socket = useRef<WebSocket | null>(null);
@@ -183,6 +185,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     setBusy(true);
     if (manual || !retryUntil.current) setStatus('');
     setPingMs(null);
+    publishedHud.current = null;
     const previous = socket.current;
     const url = new URL(roomSocketUrl());
     if (typeof DecompressionStream !== 'undefined') url.searchParams.set('snapshots', 'gzip1');
@@ -344,6 +347,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           snapshotEpoch++;
           queuedSnapshot = null;
           samples.current = null;
+          publishedHud.current = null;
           setSnapshot(null);
         }
       }
@@ -365,29 +369,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           else if (data.cine && !last.cine) sound.siren();
           else if (data.players.some(p => p.damage > (last.players.find(player => player.slot === p.slot)?.damage ?? p.damage))) sound.hit();
         }
-        const published = publishedHud.current;
-        const previousLocal = published?.snapshot.players.find(player => player.slot === currentSeat.current?.slot);
-        const nextLocal = data.players.find(player => player.slot === currentSeat.current?.slot);
-        const controlsChanged = previousLocal?.wk !== nextLocal?.wk ||
-          ((previousLocal?.ultCharge ?? 0) >= 100) !== ((nextLocal?.ultCharge ?? 0) >= 100);
-        const previousHud = published?.snapshot;
-        const visibleChange = !previousHud || previousHud.stage !== data.stage ||
-          Math.floor(previousHud.tick / 60) !== Math.floor(data.tick / 60) ||
-          previousHud.world.hzPhase !== data.world.hzPhase ||
-          Boolean(previousHud.world.stageNightStart) !== Boolean(data.world.stageNightStart) ||
-          previousHud.players.length !== data.players.length ||
-          data.players.some((player, index) => {
-            const before = previousHud.players[index];
-            return before.slot !== player.slot || before.fighterId !== player.fighterId ||
-              Math.floor(before.damage) !== Math.floor(player.damage) || before.stocks !== player.stocks ||
-              Math.floor(before.ultCharge) !== Math.floor(player.ultCharge) ||
-              Boolean(before.hitFlash) !== Boolean(player.hitFlash) ||
-              Boolean(before.stun) !== Boolean(player.stun) || before.floating !== player.floating ||
-              before.combo !== player.combo || before.wk !== player.wk;
-          });
-        if (!last || !published || (visibleChange && at - published.at >= 85) || controlsChanged ||
-            published.snapshot.world.winnerPi !== data.world.winnerPi) {
-          publishedHud.current = { snapshot: data, at };
+        if (shouldPublishOnlineHud(publishedHud.current, data)) {
+          publishedHud.current = data;
           setSnapshot(data);
         }
       }
@@ -483,6 +466,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     ws?.close();
     currentSeat.current = null;
     samples.current = null;
+    publishedHud.current = null;
     setRoom(null);
     setSeat(null);
     setSnapshot(null);
@@ -501,14 +485,14 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     if (!target) return;
     const renderer = new PixelRenderer();
     const mobile = document.documentElement.hasAttribute('data-mobile');
-    const quality = new AdaptiveRenderQuality(config.video.adaptiveQuality !== false, mobile ? 2 : 0);
+    const duel = roomRef.current?.maxPlayers === 2;
+    const quality = new AdaptiveRenderQuality(config.video.adaptiveQuality !== false, mobile ? (duel ? 1 : 2) : 0);
     clearPerformanceSamples();
     const stopOnlinePerformance = startOnlinePerformance();
     pendingTouches.current = [];
     const slot = seat.slot;
-    // Larger arenas still use the Canvas camera, which follows the full field.
-    const duel = roomRef.current?.maxPlayers === 2;
-    const pixiEnabled = pixiSetting === '1' || (duel && pixiSetting !== '0');
+    // Versus shares the local renderer; WebGL remains available for A/B tests.
+    const pixiEnabled = pixiSetting === '1';
     const rollbackEnabled = rollbackSetting === '1' || (duel && rollbackSetting !== '0');
     let stopped = false;
     let pixi: Awaited<ReturnType<typeof createPixiCombat>> | undefined;
@@ -536,10 +520,11 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     function frame(now: number) {
       if (!pixi) raf = requestAnimationFrame(frame);
       const buffer = samples.current;
-      if (!target || !buffer || document.hidden || (!pixi && now + .3 < nextPaintAt)) return;
+      if (!target || !buffer || document.hidden || now + .3 < nextPaintAt) return;
+      const frameStarted = performance.now();
       if (pixiEnabled && !preparingPixi && readRenderView) {
         preparingPixi = true;
-        void import('../render/pixiCombat').then(module => module.createPixiCombat(target, buffer.latest)).then(scene => {
+        void import('../render/pixiCombat').then(module => module.createPixiCombat(target, buffer.latest, undefined, false)).then(scene => {
           if (stopped) { scene.destroy(); return; }
           cancelAnimationFrame(raf);
           target.after(scene.app.canvas);
@@ -547,6 +532,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           target.parentElement?.classList.add('pixi-combat-active');
           pixi = scene;
           previousPaint = 0;
+          nextPaintAt = 0;
           pixiWarmupFrames = 24;
           if (performanceMetricsEnabled) clearPerformanceSamples();
           scene.app.ticker.add(startPixiFrame);
@@ -592,7 +578,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       if (pixi && readRenderView) {
         const bridgeStart = performance.now();
         const view = rollback?.renderView(buffer.latest.frame ?? 0, readRenderView) ?? null;
-        pixi.sync(view, buffer.latest);
+        pixi.sync(view, buffer.latest, null, duel ? { previous: buffer.previous, blend } : undefined);
         const drawStart = performance.now();
         if (measuringFrame) samplePerformance(view ? 'bridge' : 'bridgeFallback', drawStart - bridgeStart);
         pixi.app.render();
@@ -609,11 +595,14 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         const world = predicted ? worldFromRich(predicted) : (snap.world as any)?.rich
           ? worldFromRich(snap as any, buffer.previous as any, blend)
           : renderMatchState(buffer.previous, snap, blend, slot, actions(), prediction, jumpSequence.current);
+        // In duels, exactly the same camera follows the displayed fighter
+        // positions as in local Versus; the larger arena keeps the room framing.
+        if (duel) world.camera = undefined;
         renderer.renderWorld(target, world, config, quality.quality);
         cost = performance.now() - start;
       }
       if (previousPaint && measuringFrame) {
-        quality.record(Math.min(160, now - previousPaint), cost);
+        quality.record(Math.min(160, now - previousPaint), performance.now() - frameStarted);
         recordOnlineFrame(now, previousPaint);
         samplePerformance('frame', now - previousPaint);
         samplePerformance('render', cost);
@@ -632,7 +621,12 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       else pressed.current.delete(e.code);
       sendInput();
     };
-    const visibility = () => { if (document.hidden) clearInput(); };
+    const visibility = () => {
+      if (document.hidden) clearInput();
+      // Do not treat the time spent in another app as a frame/render spike.
+      previousPaint = 0;
+      nextPaintAt = 0;
+    };
     window.addEventListener('keydown', key);
     window.addEventListener('keyup', key);
     window.addEventListener('blur', clearInput);
@@ -701,8 +695,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     <div className="apex-arena-backdrop" aria-hidden="true" style={backdropStyle} />
     <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} pingMs={pingMs} />
     {performanceMetricsEnabled && playing && <OnlineDiagnostics />}
-    <div className="online-arena">
-      <canvas ref={canvas} className="pixel-canvas block h-full w-full object-contain" aria-label="Arena multijugador" />
+    <div className="online-arena" data-duel={room.maxPlayers === 2 || undefined}>
+      <canvas ref={canvas} data-renderer="canvas" className="pixel-canvas block h-full w-full object-contain" aria-label="Arena multijugador" />
       {showTouch && playing && !recovering && !incompatible && <div data-gamepad-ignore className="network-touch"><TouchControls inline techniques={showTechniques} ultReady={(localFighter?.ultCharge ?? 0) >= 100}
         hasGun={localFighter?.wk === 'mg' || localFighter?.wk === 'rocket'} movement={config.controls.touchMovement} scale={config.controls.touchScale ?? 1} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} onAction={(action, down) => {
         const touchStarted = performanceMetricsEnabled && down ? performance.now() : null;

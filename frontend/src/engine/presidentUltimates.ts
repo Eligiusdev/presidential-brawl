@@ -1,4 +1,5 @@
 import { PRESIDENT_ULTIMATES, type UltimateSpec } from '../data/presidentUltimates';
+import { betaUltimateFor } from '../data/cumbreBeta';
 import type { PresidentData } from '../types/game';
 
 type Point = readonly [x: number, y: number];
@@ -147,7 +148,9 @@ function withTempo(spec: UltimateSpec, profile: Profile, fighterId: string): Pro
   };
 }
 
-export function ultimateFor(data: PresidentData, sweeping = true, paced = true) {
+export function ultimateFor(data: PresidentData, sweeping = true, paced = true): { spec: UltimateSpec; profile: Profile } | undefined {
+  const beta = betaUltimateFor(data.id);
+  if (beta) return { spec: beta.spec, profile: paced ? withTempo(beta.spec, beta.profile, data.id) : beta.profile };
   const candidate = PRESIDENT_ULTIMATES[data.id];
   const spec = candidate && (!data.ultimateId || candidate.id === data.ultimateId) ? candidate : undefined;
   const profile = profiles[data.id];

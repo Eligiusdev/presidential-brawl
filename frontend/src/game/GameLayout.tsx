@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useGame } from './GameContext';
 import { PerformancePanel } from '../components/PerformancePanel';
@@ -5,10 +6,11 @@ import { LandscapePrompt } from '../components/LandscapePrompt';
 import { NetworkPanel } from '../components/NetworkPanel';
 import { GameHUD } from '../components/GameHUD';
 import { MatchSettingsModal } from '../components/MatchSettingsModal';
-import { performanceMetricsEnabled } from '../engine/performanceMetrics';
+import { performanceDetailsEnabled, performanceMetricsEnabled } from '../engine/performanceMetrics';
 
 export function GameLayout() {
   const g = useGame();
+  const [onlineVisible, setOnlineVisible] = useState(false);
   const { screen, config, netOpenSignal, onlineIntent, clearOnlineIntent, onlineActive, loadingArt, canvasRef, arenaBackdropRef, appRef, crtClass } = g;
   const isConfig = useLocation().pathname.replace(/\/+$/, '') === '/config';
   const menuFrame = ['TITLE', 'SELECT', 'CUSTOMIZE'].includes(screen) || isConfig;
@@ -16,9 +18,9 @@ export function GameLayout() {
   return (
     <main ref={appRef} className="apex-app">
       {loadingArt && <div className="match-art-status" role="status">Preparando luchadores…</div>}
-      {performanceMetricsEnabled && <PerformancePanel />}
+      {performanceMetricsEnabled && (!onlineVisible || performanceDetailsEnabled) && <PerformancePanel />}
       <LandscapePrompt />
-      <NetworkPanel config={config} openSignal={netOpenSignal} crtClass={crtClass} intent={onlineIntent} onIntentHandled={clearOnlineIntent} onOpenConfig={() => g.setConfigOpen(true)} onActive={active => { onlineActive.current = active; }} />
+      <NetworkPanel config={config} openSignal={netOpenSignal} crtClass={crtClass} intent={onlineIntent} onIntentHandled={clearOnlineIntent} onOpenConfig={() => g.setConfigOpen(true)} onActive={active => { onlineActive.current = active; setOnlineVisible(active); }} />
       <div className={`apex-frame ${menuFrame ? 'apex-frame-menu' : ''} ${combatFrame ? 'apex-frame-combat' : ''} ${crtClass}`}>
         <div ref={arenaBackdropRef} className="apex-arena-backdrop" aria-hidden="true" />
         <canvas ref={canvasRef} width={960} height={540} className="apex-arena pixel-canvas block h-full w-full object-contain" />

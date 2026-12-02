@@ -1,0 +1,66 @@
+/* The HTML HUD has one authoritative presentation on Canvas and WebGL. */
+.online-match .online-match-hud.match-hud .match-fighter-cards {
+  display: flex !important;
+}
+.online-screen.online-match .online-match-hud.match-hud .match-toolbar {
+  position: static;
+  inset: auto;
+}
+.online-match .online-match-hud.match-hud .match-ultimate-fill {
+  transition: none;
+}
+.online-hud-dash { color: #657b9e; }
+.online-hud-dash[data-ready="true"] { color: #7dd3fc; }
+
+.online-match .online-match-hud.match-hud[data-roster="crowd"] .match-fighter-cards {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-self: stretch;
+  gap: 4px;
+}
+.online-match .online-match-hud.match-hud[data-roster="crowd"] .match-fighter-card {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  justify-self: stretch;
+}
+.online-match .online-match-hud.match-hud[data-roster="crowd"] .match-fighter-badges {
+  display: none;
+}
+.online-match .online-match-hud.match-hud[data-roster="crowd"] .match-damage {
+  font-size: clamp(12px, 3vw, 30px);
+}
+
+@media (any-pointer: coarse), (max-width: 620px), (max-height: 520px) {
+  .online-match .online-match-hud.match-hud {
+    display: flex;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      0 max(6px, env(safe-area-inset-left));
+  }
+  .online-match .online-match-hud.match-hud .match-fighter-cards {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .online-match .online-match-hud.match-hud[data-roster="crowd"] .match-fighter-card {
+    padding: 2px 4px;
+  }
+  .online-match .online-match-hud.match-hud[data-roster="crowd"] :is(.match-portrait, .online-hud-dash, .match-ultimate-label) {
+    display: none;
+  }
+  .online-match .online-match-hud.match-hud[data-roster="crowd"] .match-ultimate {
+    margin: 0;
+  }
+  .online-match .online-match-hud.match-hud[data-roster="crowd"] .match-ultimate-track {
+    height: 4px;
+  }
+}
+@media (orientation: landscape) and (min-width: 750px) and (max-height: 520px) {
+  .online-match .online-match-hud.match-hud[data-roster="crowd"] .match-fighter-cards {
+    display: flex !important;
+  }
+  .online-match .online-match-hud.match-hud[data-roster="crowd"] .match-fighter-card {
+    flex: 1;
+  }
+}

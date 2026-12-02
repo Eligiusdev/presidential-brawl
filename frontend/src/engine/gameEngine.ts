@@ -2,6 +2,7 @@ import type { RenderQuality } from './renderPerformance';
 import { victoryTheme } from '../data/victoryThemes';
 import { combatBalance, COMBAT_LIMITS, ultimateCategory, ULTIMATE_BUDGETS } from '../data/combatBalance';
 import { ultimateBox, ultimateFor, ultimateLaneHeight, ultimatePoint, pacedUltimateDuration, type PresidentUltimate, type UltimateOrigin } from './presidentUltimates';
+import { betaMovesFor } from '../data/cumbreBeta';
 import { movesFor } from '../combat/roster.js';
 import { activate, tickEffects, heel, shotTouches, strikeBox } from '../combat/effects.js';
 import { sound } from '../audio/soundEngine';
@@ -232,7 +233,7 @@ class FighterSim implements RenderFighterState {
   perfectDodges = 0;
 
   constructor(pi: number, d: PresidentData, isAI: boolean, matchCfg: GameConfig['match'], competitive = true) {
-    this.moves = movesFor(d, false, false, competitive);
+    this.moves = movesFor(d, false, false, competitive) ?? betaMovesFor(d.id);
     this.balance = competitive ? combatBalance(d.id) : undefined;
     this.pi = pi;
     this.d = d;
@@ -412,7 +413,7 @@ export class GameEngine {
   private onReplaySaved?: (replay: MatchReplayData) => void;
   private onReplayEnd?: () => void;
 
-  constructor(cfg: GameConfig) {
+  constructor(cfg: GameConfig, private stageCatalog: readonly StageDef[] = STAGES_DATA) {
     this.config = cfg;
     this.setStage(0);
   }
@@ -496,9 +497,10 @@ export class GameEngine {
   }
 
   setStage(idx: number) {
-    const safeIdx = ((idx % STAGES_DATA.length) + STAGES_DATA.length) % STAGES_DATA.length;
+    const catalog = this.stageCatalog.length ? this.stageCatalog : STAGES_DATA;
+    const safeIdx = ((idx % catalog.length) + catalog.length) % catalog.length;
     this.stageIdx = safeIdx;
-    this.stage = STAGES_DATA[safeIdx];
+    this.stage = catalog[safeIdx];
     stageArt(this.stage.id, 'day');
     stageArt(this.stage.id, 'night');
     this.blast = BZ;
@@ -576,7 +578,8 @@ export class GameEngine {
     this.rngState = seed;
     this.visRngState = (seed ^ 0x9e3779b9) >>> 0;
 
-    const chosenStage = stageIdx >= STAGES_DATA.length ? Math.floor(this.rand() * STAGES_DATA.length) : stageIdx;
+    const stageCount = this.stageCatalog.length || STAGES_DATA.length;
+    const chosenStage = stageIdx >= stageCount ? Math.floor(this.rand() * stageCount) : stageIdx;
     this.setStage(chosenStage);
 
     const hzMap = { off: 9999999, normal: 1200, frenetic: 620 };
@@ -644,7 +647,7 @@ export class GameEngine {
     };
     this.releaseLocalSimulation();
     // Choose the engine once. A late download must never reset a live round.
-    if (this.wasmSim && !this.isReplaying) {
+    if (this.wasmSim && !this.isReplaying && this.stageCatalog === STAGES_DATA) {
       try {
         this.wasmMatchId = this.wasmSim.create(
           [f1Data.id, f2Data.id], chosenStage, seed,

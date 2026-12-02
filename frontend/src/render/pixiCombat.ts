@@ -4,6 +4,7 @@ import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
 import { fighterAtlasArt, frameAt, spriteAction } from '../engine/fighterSprites';
 import { stageArtUrl } from '../engine/stageAtmosphere';
+import { localVersusCamera, type VersusCameraFighter } from '../engine/versusCamera';
 import type { MatchSnapshot } from '../network/matchState';
 import { createFighterVisualSync } from './syncFighterVisuals';
 import { createPixiUltimates } from './pixiUltimates';
@@ -17,7 +18,7 @@ const WIDTH = 1440;
 const HEIGHT = 810;
 const BAR_WIDTH = 140;
 
-export async function createPixiCombat(target: HTMLCanvasElement, initial: MatchSnapshot, teams?: readonly string[][]) {
+export async function createPixiCombat(target: HTMLCanvasElement, initial: MatchSnapshot, teams?: readonly string[][], showPlayerCards = true) {
   const app = new Application();
   const ownedTextures: Texture[] = [];
   const ownedSources: ImageSource[] = [];
@@ -136,10 +137,10 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       ultimate.height = 4;
       ultimate.width = 0;
       card.addChild(panel, label, status, track, ultimate);
-      (teams ? unusedCards : hud).addChild(card);
+      (teams || !showPlayerCards ? unusedCards : hud).addChild(card);
       return { root, hud: card, fighterId: id, body, poses: animatedFighters.has(id) ? [] : atlas?.map(pose => pose.texture) ?? [], atlas,
         ultimate, ultimateWidth: BAR_WIDTH,
-        setStatus: (damage: number, stocks: number) => { status.text = `${damage}% · ${stocks} vidas`; },
+        setStatus: (damage: number, stocks: number) => { if (showPlayerCards && !teams) status.text = `${damage}% · ${stocks} vidas`; },
       };
     }));
     for (const shot of shots) world.addChild(shot);
@@ -160,30 +161,31 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     const sync = createFighterVisualSync(visuals);
     const tagHUD = teams && createPixiTagHUD(hud, teams, id => readyPoses.get(id)?.[0] ?? Texture.EMPTY);
     const fallback = new Float32Array(MAX_PLAYERS * STRIDE);
+    const cameraFighters: VersusCameraFighter[] = Array.from({ length: 2 }, () => ({ cx: 0, y: 0, h: 0, dead: 1 }));
+    const cameraView = { x: 720, y: 405, zoom: 1.25 };
+    const applyCamera = (camera: { x: number; y: number; zoom: number }) => {
+      world.scale.set(camera.zoom);
+      world.position.set(WIDTH / 2 - camera.x * camera.zoom, HEIGHT / 2 - camera.y * camera.zoom);
+    };
     app.canvas.className = target.className;
     app.canvas.setAttribute('aria-label', 'Arena multijugador WebGL');
     app.canvas.dataset.renderer = 'pixi';
     const scene = {
       app,
-      sync(state: Float32Array | null, snapshot: MatchSnapshot, tagState: Uint32Array | null = null) {
-        const camera = snapshot.world.camera;
-        if (snapshot.players.length > 2 && camera && Number.isFinite(camera.x) &&
-            Number.isFinite(camera.y) && Number.isFinite(camera.zoom) && camera.zoom > 0) {
-          // Only the entities move with the camera; the backdrop and HUD are fixed.
-          world.scale.set(camera.zoom);
-          world.position.set(WIDTH / 2 - camera.x * camera.zoom, HEIGHT / 2 - camera.y * camera.zoom);
-        } else {
-          world.scale.set(1);
-          world.position.set(0);
-        }
+      sync(state: Float32Array | null, snapshot: MatchSnapshot, tagState: Uint32Array | null = null,
+        versus?: { previous: MatchSnapshot; blend: number }) {
         if (!state) {
           fallback.fill(0);
           for (let index = 0; index < snapshot.players.length; index++) {
             const p = snapshot.players[index];
-            const b = ((p as { pi?: number }).pi ?? index) * STRIDE;
+            const b = ((p as { pi?: number }).pi ?? p.slot ?? index) * STRIDE;
+            const prev = versus?.previous.players.find(q => q.slot === p.slot);
+            const smooth = prev && prev.stocks === p.stocks && Boolean(prev.dead) === Boolean(p.dead);
+            const x = versus && smooth ? prev.x + (p.x - prev.x) * versus.blend : p.x;
+            const y = versus && smooth ? prev.y + (p.y - prev.y) * versus.blend : p.y;
             fallback[b + Field.Active] = p.dead === 0 && p.stocks > 0 ? 1 : 0;
-            fallback[b + Field.X] = p.x + p.w / 2;
-            fallback[b + Field.Y] = p.y + p.h;
+            fallback[b + Field.X] = x + p.w / 2;
+            fallback[b + Field.Y] = y + p.h;
             fallback[b + Field.Facing] = (p as { face?: number }).face ?? p.facing;
             fallback[b + Field.Pose] = p.stun > 0 ? 5 : p.atk ? 4 : p.dashT > 0 ? 3 : !p.on ? 2 : Math.abs(p.vx) > .4 ? 1 : 0;
             fallback[b + Field.Damage] = p.damage;
@@ -191,6 +193,30 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
             fallback[b + Field.Stocks] = p.stocks;
           }
           state = fallback;
+        }
+        const camera = snapshot.world.camera;
+        if (versus && snapshot.players.length === 2) {
+          for (let index = 0; index < snapshot.players.length; index++) {
+            const p = snapshot.players[index];
+            const b = ((p as { pi?: number }).pi ?? p.slot ?? index) * STRIDE;
+            const tracked = cameraFighters[index];
+            tracked.cx = state[b + Field.X];
+            tracked.y = state[b + Field.Y] - p.h;
+            tracked.h = p.h;
+            tracked.dead = state[b + Field.Active] > 0 ? 0 : 1;
+          }
+          const target = localVersusCamera(cameraFighters);
+          const ease = target.active ? .12 : .1;
+          cameraView.x += (target.x - cameraView.x) * ease;
+          cameraView.y += (target.y - cameraView.y) * ease;
+          cameraView.zoom += (target.zoom - cameraView.zoom) * .1;
+          applyCamera(cameraView);
+        } else if (snapshot.players.length > 2 && camera && Number.isFinite(camera.x) &&
+            Number.isFinite(camera.y) && Number.isFinite(camera.zoom) && camera.zoom > 0) {
+          applyCamera(camera);
+        } else {
+          world.scale.set(1);
+          world.position.set(0);
         }
         if (teams) {
           for (let slot = 0; slot < 4; slot++) {
