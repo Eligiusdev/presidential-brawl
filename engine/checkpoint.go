@@ -226,7 +226,7 @@ func (m *Match) checkpointState() checkpointState {
 	return state
 }
 
-const CheckpointVersion = 11
+const CheckpointVersion = 12
 
 type wireCheckpoint struct {
 	Version int             `json:"version"`

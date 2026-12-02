@@ -36,6 +36,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"fdr", "spawnProjectile", "block", "clear"},
 		{"kennedy", "arenaEffect", "ring", "gravity"},
 		{"teddy", "spawnZone", "beam", "launch"},
+		{"juarez", "spawnZone", "ring", "slow"},
+		{"degaulle", "spawnProjectile", "beam", ""},
+		{"chirac", "arenaEffect", "block", "launch"},
+		{"macron", "counterStance", "ring", "clear"},
+		{"mitterrand", "arenaEffect", "beam", ""},
+		{"allende", "arenaEffect", "ground", ""},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -119,5 +125,27 @@ func TestKennedyGravityEndsWithUltimate(t *testing.T) {
 	m.Step(nil)
 	if m.GravityFactor != 1 {
 		t.Fatal("expected normal gravity after the descent")
+	}
+}
+
+func TestMacronShieldMovesAndDoesNotRefreshOnContact(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"macron", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, rival := m.Fighters[0], m.Fighters[1]
+	f.X, rival.X = 620, 950
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	f.X += 50
+	u.T = 20
+	m.advanceSpecialized(u, f, rival)
+	if u.Specialized.Point.X != f.CX() {
+		t.Fatal("shield did not follow Macron")
+	}
+	m.addProjectile(&Projectile{X: f.CX(), Y: f.CY(), W: 12, H: 12, Owner: 1, Life: 30})
+	m.updateProjectiles()
+	if len(m.Projectiles) != 0 || u.T != 20 {
+		t.Fatal("shield must destroy the projectile without resetting its duration")
 	}
 }

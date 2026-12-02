@@ -56,12 +56,12 @@ define('wallace','caster','ground',[[.08,.17],[.32,.17],[.64,.17],[.94,.17]],'Un
 
 define('lincoln','caster','ground',[[0,0],[1,0]],'La locomotora recorre el carril bajo y lanza verticalmente al conectar.','launch');
 define('ricaurte','caster','ring',[[0,0]],'Una mecha visible arde durante 0.65 s. Tras la explosión radial hay 0.40 s de recuperación vulnerable.','guard');
-define('juarez','caster','ring',[[.1,0],[.3,0],[.62,0]],'Tres ondas limpian proyectiles y frenan al rival.','slow','clear');
-define('degaulle','caster','ring',[[0,-.12],[.25,-.18],[.51,-.04],[.83,-.12]],'Cuatro pulsos de radio avanzan desde el emisor.');
+define('juarez','caster','ring',[[0,0],[0,0]],'El decreto fija un círculo en el punto de activación y prolonga el aturdimiento de quienes entren.','slow');
+define('degaulle','caster','beam',[[.1,-.72],[.33,-.53],[.62,-.68],[1.03,-.49]],'Una transmisión recorre el frente a media altura y cubre los saltos de aproximación.');
 define('sarmiento','target','orb',[[.47,0],[0,-.54],[-.47,0],[0,.43],[0,0]],'Un remolino de páginas gira alrededor de una marca y concluye con una pluma.','pull');
 define('vargas','caster','ground',[[.1,.22],[.31,.22],[.53,.22],[.82,.22]],'El acero fundido ocupa el suelo y termina en un estallido.');
 define('petro','target','beam',[[-.55,.2],[.55,.2],[0,.08],[0,-.24]],'Dos corrientes laterales convergen en un géiser que lanza al rival verticalmente en el remate.','launch');
-define('chirac','target','block',[[-.76,-.72],[-.24,-.43],[.24,-.71],[.76,-.43],[0,.1]],'Cuatro tótems caen y el centro libera un pulso sísmico.');
+define('chirac','target','block',[[0,-.96],[0,-.96],[0,.16]],'Un tótem cae sobre la marca y el impacto final lanza al rival hacia arriba.','launch');
 define('batlle','target','beam',[[0,-.48],[.36,-.29],[.48,0],[.36,.29],[0,.48],[-.36,.29],[-.48,0],[-.36,-.29],[0,-.48]],'La manecilla gira alrededor de la marca y prolonga el aturdimiento al acertar.','slow');
 define('santos','caster','ring',[[0,0],[0,0]],'La campana cubre el punto de activación y elimina los proyectiles enemigos que atraviesan su zona.','clear');
 define('kubitschek','target','ring',[[0,.42],[0,-.51]],'Una cúpula eleva y la segunda golpea desde arriba.');
@@ -80,8 +80,8 @@ define('mujica','caster','block',[[0,.15],[.23,-.28],[.61,-.69],[.97,-.23],[1.18
 define('walesa','caster','block',[[.08,-.78],[.39,-.78],[.78,-.78],[.78,.12]],'Una grúa barre arriba y deja caer la carga.');
 define('sankara','caster','beam',[[.2,.25],[.46,.13],[.75,0],[1.12,-.19]],'Baobabs plantados en secuencia se alzan a distintas alturas.');
 
-define('macron','caster','ring',[[0,0],[0,-.1]],'Doce estrellas bloquean proyectiles durante 1.2 s. El cuerpo a cuerpo puede atravesar la guardia.','reflect','guard');
-define('mitterrand','caster','beam',[[-.43,-.34],[.43,-.34],[.43,.34],[-.43,.34],[0,0]],'Una pirámide refracta un ataque en cuatro direcciones.','reflect','guard');
+define('macron','caster','ring',[[0,0],[0,-.1]],'Doce estrellas acompañan a Macron y eliminan proyectiles durante 1,2 s.','clear','guard');
+define('mitterrand','caster','beam',[[0,-.58],[.57,0],[0,.58],[-.57,0],[0,-.58]],'El prisma recorre los cuatro lados alrededor del punto de activación y amenaza también la retaguardia.');
 define('nyerere','caster','ring',[[-.34,0],[0,0],[.34,0]],'Tres anillos cubren ambos flancos y añaden 3% por anillo al pulso final.','guard');
 define('havel','caster','block',[[-.7,-.16],[.7,-.16],[-.27,0],[.27,0],[0,0]],'Las llaves frenan al atacante y los telones se cierran.','slow','guard');
 
@@ -89,7 +89,7 @@ define('kennedy','center','ring',[[0,-.94],[0,-.73],[0,-.23],[0,.03]],'El módul
 define('sanmartin','caster','slash',[[.12,-.74],[.39,-.36],[.70,-.09],[1.15,.16]],'Una ventisca diagonal borra proyectiles al contacto y abre paso al avance.','clear');
 define('robinson','caster','beam',[[.15,.22],[.52,-.07],[.84,-.32],[1.2,-.53]],'Un tornado cruza en diagonal y arrastra al rival.','pull');
 define('mandela','caster','ring',[[0,0],[0,0]],'Una onda defensiva estalla alrededor de la posición inicial y, si conecta, recupera ocho puntos de daño una vez por vida.','heal');
-define('allende','center','ground',[[0,0],[.62,.1],[-.62,.1],[1.16,.13],[-1.16,.13]],'Dos oleadas salen del centro hacia extremos opuestos.');
+define('allende','center','ground',[[0,0],[.92,.08],[0,0],[-.92,.08]],'Una oleada baja sale del centro a la derecha y otra regresa hacia la izquierda.');
 define('pertini','target','block',[[-.82,-.85],[-.55,-.62],[-.36,-.24],[0,.17],[.46,.3]],'Humo en altura precede una avalancha diagonal.');
 
 define('maduro', 'caster', 'ground', [[0.12,0.27],[0.38,0.04],[0.68,0.07],[0.92,0.27]], "Las cuerdas del arpa levantan un oleaje de notas doradas.");
@@ -126,7 +126,7 @@ const tempos = {
 const laneHeights: Record<string, number | undefined> = {
   washington: 54, espartaco: 55, biden: 132, kast: 70, alfaro: 75,
 };
-const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy']);
+const fixedEffects = new Set(['simo', 'ricaurte', 'kennedy', 'macron', 'nkrumah', 'batlle', 'cardenas', 'kalam', 'bukele', 'trump', 'teddy', 'chirac', 'mitterrand', 'allende']);
 
 export function ultimateLaneHeight(id: string) {
   return laneHeights[id.replace(/^ult_/, '')];
