@@ -25,7 +25,7 @@ import { OnlineDiagnostics } from './OnlineDiagnostics';
 import { SnapshotPlayback } from '../network/snapshotPlayback';
 import { RoomPing } from '../network/roomPing';
 import { shouldPublishOnlineHud } from '../network/onlineHudState';
-import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
+import { stageArt } from '../engine/stageAtmosphere';
 import { roomInviteUrl, roomSocketUrl, type OnlineIntent } from '../network/roomClient';
 import { getClientId, getPlayerName } from '../network/playerIdentity';
 import type { GameConfig, PlayerAction } from '../types/game';
@@ -130,6 +130,13 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     const selected = new Set(fighterIds.split(','));
     void preloadMatchArt(PRESIDENTS_DATA.filter(fighter => selected.has(fighter.id)));
   }, [fighterIds]);
+  const stageId = room ? (STAGES_DATA[room.stage] ?? STAGES_DATA[0]).id : undefined;
+  useEffect(() => {
+    if (!stageId) return;
+    // Have both versions cached before the first drawn frame and later light transitions.
+    stageArt(stageId, 'day');
+    stageArt(stageId, 'night');
+  }, [stageId]);
   const pressed = useRef(new Map<string, PlayerAction>());
   const touch = useRef(new Set<PlayerAction>());
   const enter = useRef<(request: { type: 'create'; maxPlayers: RoomCapacity; mode?: 'ffa' | 'champion' | 'tournament'; teamSize?: number; stocks?: number; public?: boolean; name?: string } | { type: 'join'; code: string } | { type: 'resume'; code: string; token: string }) => void>(() => {});
@@ -514,17 +521,17 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     const target = canvas.current;
     if (!target) return;
     const mode = config.video.onlineGraphics ?? 'auto';
-    const renderer = new PixelRenderer(mode !== 'arcade');
+    const renderer = new PixelRenderer();
     const mobile = document.documentElement.hasAttribute('data-mobile');
-    const duel = roomRef.current?.maxPlayers === 2;
-    const quality = new AdaptiveRenderQuality(mode === 'hd' || config.video.adaptiveQuality !== false, mobile && mode !== 'hd' ? (duel ? 1 : 2) : 0);
+    const roomDuel = roomRef.current?.maxPlayers === 2;
+    const quality = new AdaptiveRenderQuality(mode === 'hd' || config.video.adaptiveQuality !== false, mobile && mode !== 'hd');
     clearPerformanceSamples();
     const stopOnlinePerformance = startOnlinePerformance();
     pendingTouches.current = [];
     const slot = seat.slot;
     // Versus shares the local renderer; WebGL remains available for A/B tests.
     const pixiEnabled = pixiSetting === '1';
-    const rollbackEnabled = rollbackSetting === '1' || (duel && rollbackSetting !== '0');
+    const rollbackEnabled = rollbackSetting === '1' || (roomDuel && rollbackSetting !== '0');
     let stopped = false;
     let pixi: Awaited<ReturnType<typeof createPixiCombat>> | undefined;
     let preparingPixi = false;
@@ -557,7 +564,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       const frameStarted = performance.now();
       if (pixiEnabled && !preparingPixi && readRenderView) {
         preparingPixi = true;
-        void import('../render/pixiCombat').then(module => module.createPixiCombat(target, buffer.latest, undefined, false)).then(scene => {
+        void import('../render/pixiCombat').then(module => module.createPixiCombat(target, buffer.latest, undefined, false, config.video.stageTime)).then(scene => {
           if (stopped) { scene.destroy(); return; }
           cancelAnimationFrame(raf);
           target.after(scene.app.canvas);
@@ -616,7 +623,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       if (pixi && readRenderView) {
         const bridgeStart = performance.now();
         const view = rollback?.renderView(buffer.latest.frame ?? 0, now, readRenderView) ?? null;
-        pixi.sync(view, buffer.latest, null, duel ? { previous: buffer.previous, blend } : undefined);
+        pixi.sync(view, buffer.latest, null, { previous: buffer.previous, blend });
         const drawStart = performance.now();
         if (measuringFrame) samplePerformance(view ? 'bridge' : 'bridgeFallback', drawStart - bridgeStart);
         pixi.app.render();
@@ -641,9 +648,9 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         const world = predicted ? worldFromRich(predicted) : (snap.world as any)?.rich
           ? worldFromRich(snap as any, (presentation?.previous ?? buffer.previous) as any, presentation?.blend ?? blend)
           : renderMatchState(buffer.previous, snap, blend, slot, actions(), prediction, jumpSequence.current);
-        // In duels, exactly the same camera follows the displayed fighter
-        // positions as in local Versus; the larger arena keeps the room framing.
-        if (duel) world.camera = undefined;
+        // Champion rounds also use the Versus camera when just two fighters
+        // are active. Group rooms retain their full authoritative framing.
+        if (world.fighters.length === 2) world.camera = undefined;
         renderer.renderWorld(target, world, config, quality.quality);
         if (performanceMetricsEnabled && showTouch) {
           visiblePose = readPose(world.fighters.find(f => f.pi === slot), Boolean(world.cine));
@@ -732,25 +739,18 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const selectedFormat = formatOptions.find(f => f.maxPlayers === capacity && f.teamSize === teamSize) || formatOptions[0];
   if (!open) return null;
   if (room && seat && !room.playing) return <>
-    <OnlineLobby fighterIDs={serverFighterIDs} room={room} slot={seat.slot} send={recovering || incompatible ? () => {} : send} leave={leave} onOpenConfig={onOpenConfig} />
+    <OnlineLobby fighterIDs={serverFighterIDs} stageTime={config.video.stageTime} room={room} slot={seat.slot} send={recovering || incompatible ? () => {} : send} leave={leave} onOpenConfig={onOpenConfig} />
     {status && <p className="online-status" role="status">{status} {reloadButton}</p>}
   </>;
   const championSlot = room?.standings?.[0];
   const champion = championSlot === undefined ? undefined : PRESIDENTS_DATA.find(f => f.id === room?.players[championSlot]?.fighterId);
-  const stageId = STAGES_DATA[snapshot?.stage ?? room?.stage ?? 0]?.id ?? STAGES_DATA[0].id;
-  const nightMix = stageNightMix(config.video.stageTime, snapshot?.tick ?? 0, Boolean((snapshot as any)?.world?.stageNightStart));
-  const backdropStyle = {
-    '--arena-day': `url("${stageArtUrl(stageId, 'day')}")`,
-    '--arena-night': `url("${stageArtUrl(stageId, 'night')}")`,
-    '--arena-night-mix': String(nightMix),
-  } as any;
   const localFighter = snapshot?.players.find(player => player.slot === seat?.slot);
+  const groupArena = (snapshot?.players.length ?? (room?.mode === 'champion' ? 2 : room?.maxPlayers ?? 2)) > 2;
   const cleanOnline = (config.video.onlineGraphics ?? 'auto') !== 'arcade';
-  if (room && seat) return <section data-online-clean={playing && cleanOnline || undefined} data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${cleanOnline ? '' : crtClass}`} aria-label="Combate en línea">
-    <div className="apex-arena-backdrop" aria-hidden="true" style={backdropStyle} />
+  if (room && seat) return <section data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${cleanOnline ? '' : crtClass}`} aria-label="Combate en línea">
     <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} pingMs={pingMs} />
     {performanceMetricsEnabled && playing && <OnlineDiagnostics />}
-    <div className="online-arena" data-duel={room.maxPlayers === 2 || undefined}>
+    <div className="online-arena" data-arena-framing={groupArena ? 'group' : 'versus'}>
       <canvas ref={canvas} data-renderer="canvas" className="pixel-canvas block h-full w-full object-contain" aria-label="Arena multijugador" />
       {showTouch && playing && !recovering && !incompatible && <div data-gamepad-ignore className="network-touch"><TouchControls inline techniques={showTechniques} ultReady={(localFighter?.ultCharge ?? 0) >= 100}
         hasGun={localFighter?.wk === 'mg' || localFighter?.wk === 'rocket'} movement={config.controls.touchMovement} scale={config.controls.touchScale ?? 1} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} dpad={config.controls.touchDpad} onAction={(action, down) => {

@@ -2,6 +2,7 @@ import { UltimateMeter } from './UltimateMeter';
 import { FighterName } from './FighterName';
 import { VictoryShowcase } from './VictoryShowcase';
 import { CampaignBracket } from './CampaignBracket';
+import { CampaignFightIntro } from './CampaignFightIntro';
 import { PRESIDENTS_DATA } from "../data/presidents";
 import { fighterAsset, fighterArtPath } from "../engine/fighterSprites";
 import type { MatchSnapshot, RoomState } from "../network/matchState";
@@ -544,52 +545,7 @@ export function GameHUD({
         />
       )}
 
-      {/* Campaign VS Ladder Screen */}
-      {screen === 'VS' && campaign && (
-        <div className="apex-overlay absolute inset-0 z-30 flex flex-col items-center justify-center overflow-y-auto bg-[#090c14]/94 p-6 text-center">
-          <div className="font-display text-sm font-bold uppercase tracking-widest text-[#ffcc33]">
-            {campaign.round === 6 ? '★ Gran Final Mundial ★' : `Ronda ${campaign.round + 1} de 7`}
-          </div>
-          <div className="mt-4 w-full max-w-4xl px-2">
-            <CampaignBracket campaign={campaign} roster={roster} state="active" />
-          </div>
-
-          <div className="my-8 flex items-center gap-6">
-            <div className="flex flex-col items-center">
-              <div className="overflow-hidden rounded-xl border-2 border-[#ffcc33]">
-                <PortraitCanvas president={roster[campaign.hero] || roster[0]} className="h-20 w-20" animate />
-              </div>
-              <div className="mt-2 font-display text-lg font-bold text-white">
-                {(roster[campaign.hero] || roster[0]).name}
-              </div>
-            </div>
-
-            <div className="font-display text-3xl font-bold text-[#ef4444]">VS</div>
-
-            <div className="flex flex-col items-center">
-              <div className="overflow-hidden rounded-xl border-2 border-[#38bdf8]">
-                <PortraitCanvas
-                  president={roster[campaign.ladder[campaign.round]] || roster[0]}
-                  className="h-20 w-20"
-                  animate
-                />
-              </div>
-              <div className="mt-2 font-display text-lg font-bold text-white">
-                {campaign.round === 6 ? 'LÍDER SUPREMO · ' : ''}
-                {(roster[campaign.ladder[campaign.round]] || roster[0]).name}
-              </div>
-            </div>
-          </div>
-
-          <p className="text-sm italic text-[#cbd5e1]">
-            «{(roster[campaign.ladder[campaign.round]] || roster[0]).taunt}»
-          </p>
-          <p className="mt-2 font-mono-num text-xs text-[#94a3b8]">
-            Puntuación acumulada: {campaign.score}
-            {campaign.lastRoundScore > 0 ? ` (+${campaign.lastRoundScore} última ronda)` : ''}
-          </p>
-        </div>
-      )}
+      {screen === 'VS' && campaign && <CampaignFightIntro campaign={campaign} roster={roster} video={config.video} />}
 
       {/* Pause Modal */}
       {screen === 'PAUSED' && hud && (

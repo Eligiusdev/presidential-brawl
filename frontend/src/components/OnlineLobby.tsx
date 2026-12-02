@@ -13,6 +13,7 @@ import { stageArtUrl } from '../engine/stageAtmosphere';
 import { fighterSelectionPath } from '../engine/fighterSprites';
 import { movesFor } from '../combat/roster.js';
 import { ultimateText } from '../engine/presidentUltimates';
+import type { StageTime } from '../types/game';
 import type { RoomState } from '../network/matchState';
 import { RosterDisplay, matchesFilter, useRosterDisplay, type RegionFilter } from './CharacterSelect';
 import { FighterPreview } from './FighterPreview';
@@ -20,8 +21,8 @@ import { PortraitCanvas } from './PortraitCanvas';
 import { OnlineRoomSettingsModal } from './OnlineRoomSettingsModal';
 import { setPlayerName } from '../network/playerIdentity';
 
-export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig }: {
-  fighterIDs?: string[]; room: RoomState; slot: number; send: (message: object) => void; leave: () => void; onOpenConfig: () => void;
+export function OnlineLobby({ fighterIDs, stageTime, room, slot, send, leave, onOpenConfig }: {
+  fighterIDs?: string[]; stageTime?: StageTime; room: RoomState; slot: number; send: (message: object) => void; leave: () => void; onOpenConfig: () => void;
 }) {
   const display = useRosterDisplay();
   const { query } = display;
@@ -95,7 +96,7 @@ export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig 
     send({ type: 'stage', stage: next });
   };
   const stage = STAGES_DATA[room.stage] || STAGES_DATA[0];
-  const stageArt = stageArtUrl(stage.id, 'day');
+  const stageArt = stageArtUrl(stage.id, stageTime === 'night' ? 'night' : 'day');
 
   const onDragStart = (e: React.PointerEvent) => {
     if (!host) return;
@@ -282,7 +283,7 @@ export function OnlineLobby({ fighterIDs, room, slot, send, leave, onOpenConfig 
       </aside>
     </div>
     {choosingStage && <section className="online-stage-picker victory-overlay" aria-label="Elegir escenario" role="dialog" aria-modal="true">
-      <img className="online-stage-backdrop" src={stageArt} alt="" />
+      <img key={stageArt} className="online-stage-backdrop" src={stageArt} fetchPriority="high" decoding="async" alt="" draggable={false} />
       <div className="versus-stage-controls">
         <div className="ob-stage-carousel" aria-label="Escenario">
           <button type="button" className="ob-stage-nav" disabled={!host}

@@ -1,19 +1,13 @@
-/* The optional WebGL duel uses the same viewport crop as local Versus. Group
-   rooms keep the full framed arena when WebGL is selected for diagnostics. */
+/* Mobile Versus and Champion duels use the local crop, irrespective of the
+   renderer. Group fights keep all positions visible on the wider game field. */
 @media (orientation: landscape) {
-  html[data-mobile] .online-screen.online-match .online-arena[data-duel] > canvas[data-renderer="pixi"] {
+  html[data-mobile] .online-screen.online-match .online-arena[data-arena-framing="versus"] > canvas {
     object-fit: cover;
     object-position: center 65%;
   }
-}
 
-/* Display the original art independently of the Canvas combat resolution. */
-.online-screen.online-match[data-online-clean="true"]:not(:has(.pixi-combat-active)) .apex-arena-backdrop {
-  display: block;
-  filter: none;
-  transform: none;
-}
-
-.online-screen.online-match[data-online-clean="true"]:not(:has(.pixi-combat-active)) .apex-arena-backdrop::after {
-  background: linear-gradient(transparent 40%, #090e1a55);
+  html[data-mobile] .online-screen.online-match .online-arena[data-arena-framing="group"] > canvas {
+    object-fit: contain;
+    object-position: center;
+  }
 }

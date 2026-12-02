@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Pause } from 'lucide-react';
 import { sound } from '../audio/soundEngine';
 import { PortraitCanvas } from '../components/PortraitCanvas';
+import { FighterPreview } from '../components/FighterPreview';
 import { TouchControls } from '../components/TouchControls';
 import { PIXEL_PRESET_DIMS } from '../config/defaultConfig';
 import { CUMBRE_BETA_FIGHTERS as fighters, CUMBRE_BETA_STAGES as stages } from '../data/cumbreBeta';
@@ -10,6 +11,7 @@ import { GameEngine } from '../engine/gameEngine';
 import { AdaptiveRenderQuality } from '../engine/renderPerformance';
 import { clearPerformanceSamples, performanceMetricsEnabled, samplePerformance } from '../engine/performanceMetrics';
 import { stageArtUrl } from '../engine/stageAtmosphere';
+import { preloadMatchArt } from '../engine/matchArt';
 import { useGame } from '../game/GameContext';
 import type { GameConfig, HudSnapshot } from '../types/game';
 import './cumbreBeta.css';
@@ -26,6 +28,8 @@ export default function CumbreBetaPage() {
   const [match, setMatch] = useState<Setup | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [paused, setPaused] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const preparation = useRef<{ timer?: number } | null>(null);
   const pause = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
@@ -39,13 +43,40 @@ export default function CumbreBetaPage() {
     setPaused(next);
   };
 
-  const start = (training: boolean) => {
+  useEffect(() => {
+    if (match) return;
+    void preloadMatchArt(seats.map(i => fighters[i]), stages[stage].id);
+  }, [seats, stage, match]);
+
+  useEffect(() => () => {
+    window.clearTimeout(preparation.current?.timer);
+    preparation.current = null;
+  }, []);
+
+  const start = async (training: boolean) => {
+    if (preparation.current) return;
+    const ticket: { timer?: number } = {};
+    preparation.current = ticket;
+    setPreparing(true);
     sound.init();
-    setHud(null);
-    togglePause(false);
-    setMatch({ seats, stage, solo, training, config: { ...config, match: {
-      ...config.match, stocks: 3, hazardFrequency: 'off', itemSpawnRate: 'off',
-    } } });
+    try {
+      await Promise.race([
+        preloadMatchArt(seats.map(i => fighters[i]), stages[stage].id),
+        new Promise<void>(resolve => { ticket.timer = window.setTimeout(resolve, 1400); }),
+      ]);
+      if (preparation.current !== ticket) return;
+      setHud(null);
+      togglePause(false);
+      setMatch({ seats, stage, solo, training, config: { ...config, match: {
+        ...config.match, stocks: 3, hazardFrequency: 'off', itemSpawnRate: 'off',
+      } } });
+    } finally {
+      window.clearTimeout(ticket.timer);
+      if (preparation.current === ticket) {
+        preparation.current = null;
+        setPreparing(false);
+      }
+    }
   };
 
   useEffect(() => {
@@ -57,7 +88,7 @@ export default function CumbreBetaPage() {
     engine.setCallbacks({ onPauseToggle: () => togglePause() });
     engine.startMatch(...match.seats, match.stage, match.solo, match.training ? 'training' : 'versus');
     clearPerformanceSamples();
-    const quality = new AdaptiveRenderQuality(match.config.video.adaptiveQuality, showTouch);
+    const quality = new AdaptiveRenderQuality(match.config.video.adaptiveQuality, window.matchMedia('(pointer: coarse)').matches);
     const dims = PIXEL_PRESET_DIMS[match.config.video.pixelPreset];
     const draw = () => {
       const w = Math.round(dims.w * quality.quality.scale);
@@ -126,10 +157,12 @@ export default function CumbreBetaPage() {
       engine.clearAllInputs();
       engineRef.current = null;
     };
-  }, [match, showTouch]);
+  }, [match]);
 
   const selectedStage = stages[match?.stage ?? stage];
-  const bg = { '--beta-arena': `url("${stageArtUrl(selectedStage.id,'day')}")` } as CSSProperties;
+  const configuredNight = (match?.config ?? config).video.stageTime === 'night';
+  const night = configuredNight || Boolean(match && match.config.video.stageTime === 'cycle' && engineRef.current?.stageNightStart);
+  const bg = { '--beta-arena': `url("${stageArtUrl(selectedStage.id, night ? 'night' : 'day')}")` } as CSSProperties;
   const winner = hud?.fighters.find(f => f.pi === hud.winnerPi);
   return <section aria-label="Beta Cumbre Ficticia" className={`cumbre-beta ${match ? 'cumbre-live' : ''}`} style={bg}>
     {!match ? <div className="cumbre-content">
@@ -147,6 +180,7 @@ export default function CumbreBetaPage() {
           </button>)}</div>
         </fieldset>
         <article className="cumbre-brief" style={{'--beta-fighter':viewed.palette.accent.base} as CSSProperties}>
+          <div className="cumbre-art-preview"><FighterPreview president={viewed} selected large /></div>
           <small>{viewed.role}</small><h2>{viewed.title}</h2>
           <p><strong>Mandato:</strong> {viewed.mandate}</p><p><strong>Debilidad:</strong> {viewed.weakness}</p>
           <dl>{['Ligero','Especial','Especial arriba','Especial abajo','Supremo'].map((label,i)=><div key={label}>
@@ -161,11 +195,12 @@ export default function CumbreBetaPage() {
         <label>Rival <select aria-label="Rival" value={solo?'cpu':'local'} onChange={event=>setSolo(event.target.value==='cpu')}>
           <option value="cpu">CPU</option><option value="local">Segundo jugador local</option>
         </select></label>
-        <button type="button" onClick={()=>start(true)}>Entrenamiento</button>
-        <button type="button" className="cumbre-primary" onClick={()=>start(false)}>Iniciar duelo</button>
+        <button type="button" disabled={preparing} onClick={()=>void start(true)}>Entrenamiento</button>
+        <button type="button" className="cumbre-primary" disabled={preparing} onClick={()=>void start(false)}>Iniciar duelo</button>
+        {preparing && <span role="status">Preparando arte de combate…</span>}
       </footer>
     </div> : <>
-      <div className="cumbre-arena"><canvas ref={canvas} className="pixel-canvas" aria-label="Arena de Cumbre Ficticia"/></div>
+      <div className="cumbre-arena"><canvas ref={canvas} width={960} height={540} className="pixel-canvas" aria-label="Arena de Cumbre Ficticia"/></div>
       <header className="cumbre-score">
         <div className="cumbre-combatant" style={{'--beta-fighter':hud?.fighters[0]?.accent} as CSSProperties}>
           <strong>{fighters[match.seats[0]].name}</strong><span>{hud?.fighters[0]?.pct ?? 0}%</span>
@@ -189,8 +224,8 @@ export default function CumbreBetaPage() {
         <div role="dialog" aria-modal="true" aria-label={winner?'Fin del duelo':'Pausa'} className="cumbre-brief">
           <h2>{winner?`Gana ${winner.name}`:'Pausa'}</h2>
           {!winner && <button type="button" onClick={()=>togglePause(false)}>Continuar</button>}
-          <button type="button" className="cumbre-primary" onClick={()=>start(match.training)}>Repetir combate</button>
-          <button type="button" onClick={()=>{togglePause(false);setMatch(null);}}>Volver a la selección</button>
+          <button type="button" className="cumbre-primary" disabled={preparing} onClick={()=>void start(match.training)}>Repetir combate</button>
+          <button type="button" disabled={preparing} onClick={()=>{togglePause(false);setMatch(null);}}>Volver a la selección</button>
         </div>
       </div>}
     </>}

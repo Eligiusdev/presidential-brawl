@@ -64,6 +64,7 @@ export function createArenaAtlas(stage: StageDef, night: number, background: Tex
   const particle = texture(0, 128, 16, 16);
   return {
     effectTextures: { dot: particle, ring: texture(32, 128, 64, 64), streak: texture(96, 144, 64, 32), mark: texture(164, 148, 4, 4) },
+    platformTexture(floating: boolean) { return floating ? ledge : main; },
     platform(floating: boolean) {
       return new NineSliceSprite({ texture: floating ? ledge : main, leftWidth: 10, rightWidth: 10,
         topHeight: floating ? 3 : 10, bottomHeight: floating ? 3 : 10 });

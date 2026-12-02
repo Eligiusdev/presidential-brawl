@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
+    "build": "npm run art:check && vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rooms": "vitest run tests/rooms.test.ts"
+    "test:rooms": "vitest run tests/rooms.test.ts",
+    "art:check": "node scripts/art-catalog.mjs --check",
+    "art:sync": "node scripts/art-catalog.mjs"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.11.0",

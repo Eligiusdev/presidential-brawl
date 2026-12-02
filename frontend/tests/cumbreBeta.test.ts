@@ -43,7 +43,7 @@ describe('Cumbre Ficticia local', () => {
       beta.startMatch(7,6,index,false,index === 1 ? 'training' : 'versus',undefined,3);
       expect(beta.stage).toBe(stage);
       expect(beta.plats.map(({x,y,w}) => ({x,y,w}))).toEqual(stage.plats);
-      expect(stageArtUrl(stage.id,'day')).toMatch(/\.svg$/);
+      expect(new URL(stageArtUrl(stage.id,'day'), 'https://example.test').pathname).toMatch(/\.(svg|webp)$/);
       const p1 = beta.fighters[0];
       const start = p1.x;
       beta.setTouchAction('right',true);

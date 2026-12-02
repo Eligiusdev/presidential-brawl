@@ -52,3 +52,12 @@
   .cumbre-brief dl div{grid-template-columns:1fr;gap:0}
   .cumbre-brief dd{font-weight:650}
 }
+
+.cumbre-art-preview { float: right; width: min(42%, 126px); margin: -.25rem -.15rem .25rem .45rem; }
+.cumbre-art-preview .fighter-showcase-body { width: 100%; max-height: clamp(58px, 16dvh, 130px); }
+.cumbre-beta button:disabled { opacity: .64; cursor: wait; }
+.cumbre-live .network-touch { display: block; position: absolute; inset: 0; pointer-events: none; }
+.cumbre-live .touch-deck-inline { height: 100%; max-width: none; }
+@media (orientation: landscape) {
+  html[data-mobile] .cumbre-arena canvas { object-fit: cover; object-position: center 65%; }
+}

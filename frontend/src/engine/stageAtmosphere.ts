@@ -1,4 +1,5 @@
 import type { StageDef, StageTime } from '../types/game';
+import { stageVisuals } from './visualCatalog';
 
 export const STAGE_LIGHT_PERIOD = 120 * 60;
 const TRANSITION = 360;
@@ -18,8 +19,8 @@ export function stageNightMix(time: StageTime | undefined, frame: number, starts
 }
 
 export function stageArtUrl(id: string, time: 'day' | 'night') {
-  const ext = id.startsWith('cumbre-beta-') ? 'svg' : 'webp';
-  return `${import.meta.env?.BASE_URL ?? '/'}assets/stages/${id}-${time}.${ext}`;
+  const art = stageVisuals[id]?.[time];
+  return `${import.meta.env?.BASE_URL ?? '/'}assets/stages/${art ? `${art.file}?art=${art.revision}` : `${id}-${time}.webp`}`;
 }
 
 // Shared by the simulation and renderer so a telegraph marks the actual hazard.
@@ -33,15 +34,25 @@ export function stageHazardColumns(hazard: StageDef['hazard'], frame: number, ph
   }
 }
 
-const images = new Map<string, HTMLImageElement>();
-export function stageArt(id: string, time: 'day' | 'night') {
+const images = new Map<string, { image: HTMLImageElement; started: number }>();
+function stageImage(id: string, time: 'day' | 'night') {
   if (typeof Image === 'undefined') return;
   const url = stageArtUrl(id, time);
   let asset = images.get(url);
-  if (!asset) {
-    asset = new Image();
-    asset.src = url;
+  if (!asset || (asset.image.complete && !asset.image.naturalWidth && Date.now() - asset.started >= 5000)) {
+    const image = new Image();
+    image.src = url;
+    asset = { image, started: Date.now() };
     images.set(url, asset);
   }
-  return asset.complete && asset.naturalWidth ? asset : undefined;
+  return asset.image;
+}
+
+export function stageArt(id: string, time: 'day' | 'night') {
+  const asset = stageImage(id, time);
+  return asset?.complete && asset.naturalWidth ? asset : undefined;
+}
+
+export async function preloadStageArt(id: string) {
+  await Promise.allSettled((['day', 'night'] as const).map(time => stageImage(id, time)?.decode()));
 }

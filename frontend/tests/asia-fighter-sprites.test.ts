@@ -24,10 +24,12 @@ describe.each([xi, kim])('Asian fighter animation parity', meta => {
   });
 });
 
-it('keeps the image and manifest cache revision paired, without invalidating other fighter art', () => {
-  for (const fighter of ['kimjongun', 'xijinping']) {
-    for (const file of ['atlas.json', 'atlas-anime.webp']) expect(fighterAsset('/assets/fighters/' + fighter + '/', file)).toMatch(/art=3$/);
-    expect(fighterAsset('/assets/fighters/' + fighter + '/', 'portrait.png')).toMatch(/art=2$/);
+it('pairs the cache revision of each manifest and atlas independently of its portrait', () => {
+  for (const fighter of ['kimjongun', 'xijinping', 'bolivar']) {
+    const path = '/assets/fighters/' + fighter + '/';
+    const revision = (file: string) => new URL(fighterAsset(path, file), 'https://example.test').searchParams.get('art');
+    expect(revision('atlas.json')).toMatch(/^[a-f0-9]{12}$/);
+    expect(revision('atlas.json')).toBe(revision('atlas-anime.webp'));
+    expect(revision('portrait.png')).not.toBe(revision('atlas.json'));
   }
-  expect(fighterAsset('/assets/fighters/bolivar/', 'atlas.json')).toMatch(/art=2$/);
 });

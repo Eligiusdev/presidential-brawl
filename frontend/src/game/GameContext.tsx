@@ -324,12 +324,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (screen === 'SELECT') {
-      void preloadMatchArt([roster[sel[0]], roster[sel[1]]].filter(Boolean));
+      void preloadMatchArt([roster[sel[0]], roster[sel[1]]].filter(Boolean), STAGES_DATA[stageSel]?.id);
       void engineRef.current?.prepareLocalSimulation();
     }
-  }, [screen, roster, sel]);
+  }, [screen, roster, sel, stageSel]);
 
-  const startWithArt = useCallback(async (first: number, second: number, start: () => void) => {
+  const startWithArt = useCallback(async (first: number, second: number, stage: number, start: () => void) => {
     const engine = engineRef.current;
     if (!engine || matchLoading.current) return;
     const from = screenRef.current;
@@ -339,7 +339,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     try {
       await Promise.race([
         Promise.all([
-          preloadMatchArt([engine.roster[first], engine.roster[second]].filter(Boolean)),
+          preloadMatchArt([engine.roster[first], engine.roster[second]].filter(Boolean), STAGES_DATA[stage]?.id),
           engine.prepareLocalSimulation(),
         ]),
         new Promise<void>(resolve => { deadline = window.setTimeout(resolve, 1400); }),
@@ -355,12 +355,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const launchCampaignRound = useCallback((camp: CampaignState) => {
     const engine = engineRef.current; if (!engine) return;
     engine.campaign = camp; setCampaign({ ...camp }); setMode('campaign'); setScreen('VS');
-    void preloadMatchArt([engine.roster[camp.hero], engine.roster[camp.ladder[camp.round]]].filter(Boolean));
+    void preloadMatchArt([engine.roster[camp.hero], engine.roster[camp.ladder[camp.round]]].filter(Boolean), STAGES_DATA[camp.round % STAGES_DATA.length]?.id);
     sound.tone(200, 0.28, 'square', 200, 0.08);
     if (campaignTimerRef.current) window.clearTimeout(campaignTimerRef.current);
     campaignTimerRef.current = window.setTimeout(() => {
       if (screenRef.current !== 'VS') return;
-      void startWithArt(camp.hero, camp.ladder[camp.round], () => {
+      void startWithArt(camp.hero, camp.ladder[camp.round], camp.round % STAGES_DATA.length, () => {
         engine.startMatch(camp.hero, camp.ladder[camp.round], camp.round % STAGES_DATA.length, true, 'campaign', camp.round);
         setScreen('PLAYING');
       });
@@ -380,7 +380,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setTrainingSelection(null);
     const engine = engineRef.current; if (!engine) return;
     engine.campaign = null; setCampaign(null); setSummary(null); setMode('versus');
-    void startWithArt(sel[0], sel[1], () => { engine.startMatch(sel[0], sel[1], stageSel, vsAI, 'versus'); setScreen('PLAYING'); });
+    void startWithArt(sel[0], sel[1], stageSel, () => { engine.startMatch(sel[0], sel[1], stageSel, vsAI, 'versus'); setScreen('PLAYING'); });
   }, [sel, stageSel, vsAI, startWithArt]);
 
   const guide = useRef<{ step: number; origin: number; direction: number; jumpTick: number; damage: number } | null>(null);
@@ -388,7 +388,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const startTraining = useCallback((guided = false) => {
     const engine = engineRef.current; if (!engine) return;
     engine.campaign = null; setCampaign(null); setSummary(null); setMode('training');
-    void startWithArt(sel[0], sel[1], () => {
+    void startWithArt(sel[0], sel[1], stageSel, () => {
       engine.startMatch(sel[0], sel[1], stageSel, false, 'training');
       const hero = engine.fighters[0];
       guide.current = guided === true ? { step: 0, origin: hero.x, direction: Math.sign(engine.fighters[1].x - hero.x), jumpTick: hero.jumpTick, damage: hero.damageDealt } : null;

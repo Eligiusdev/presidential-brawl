@@ -1,6 +1,7 @@
-import { fighterSelectionPath, fighterAsset } from '../engine/fighterSprites';
+import { fighterSelectionPath } from '../engine/fighterSprites';
 import type { PresidentData } from '../types/game';
 import { FighterName } from './FighterName';
+import { SelectionArtwork } from './SelectionArtwork';
 
 const assistDescriptions: Record<string, string> = {
   aquiles: 'Alzada de escudo · levanta al rival para continuar el combo.',
@@ -14,10 +15,8 @@ export function FighterSelectionCard({ fighter, label, selected, onSelect }: {
   const path = fighterSelectionPath(fighter);
   const content = <>
     <span className="block text-xs font-semibold text-sky-200">{label}</span>
-    <span className="grid h-28 place-items-center sm:h-36">
-      {path && <img key={path} src={fighterAsset(path, 'selection.webp')} alt=""
-        className="h-auto max-h-full w-auto max-w-full object-contain" draggable={false}
-        style={{ maxHeight: 'min(100%, 144px)', imageRendering: 'auto' }} />}
+    <span className="versus-model-art relative h-28 sm:h-36">
+      {path && <SelectionArtwork key={path} path={path} />}
     </span>
     <span className="block text-sm font-bold"><FighterName fighter={fighter} /></span>
     <span className="block text-xs text-sky-200">{fighter.title} · {fighter.era}</span>

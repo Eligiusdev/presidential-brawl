@@ -2,8 +2,8 @@ import 'pixi.js/prepare';
 import { Application, Assets, BitmapText, Container, ImageSource, Rectangle, Sprite, Texture } from 'pixi.js';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
-import { fighterAtlasArt, frameAt, spriteAction } from '../engine/fighterSprites';
-import { stageArtUrl } from '../engine/stageAtmosphere';
+import { atlasPose, fighterAtlasArt, resolveCombatSprite, type FighterAtlasArt } from '../engine/fighterSprites';
+import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
 import { localVersusCamera, type VersusCameraFighter } from '../engine/versusCamera';
 import type { MatchSnapshot } from '../network/matchState';
 import { createFighterVisualSync } from './syncFighterVisuals';
@@ -11,23 +11,28 @@ import { createPixiUltimates } from './pixiUltimates';
 import { createPixiTagHUD } from './pixiTagHUD';
 import { createArenaAtlas } from './pixiArenaArt';
 import { Field, MAX_PLAYERS, STRIDE } from './wasmBridge';
+import type { StageTime } from '../types/game';
+import { performanceDetailsEnabled } from '../engine/performanceMetrics';
 
-const animatedFighters = new Set(['aquiles', 'bolivar', 'lincoln', 'xijinping', 'kimjongun']);
-const clips = ['guard', 'walk', 'jump', 'walk', 'slash', 'hurt'] as const;
+type PoseVisual = ReturnType<typeof atlasPose>;
+type PixiAtlas = { art: FighterAtlasArt; texture: (pose: PoseVisual) => Texture; guard: Texture; portrait: Texture };
+const bridgeClips = ['guard', 'walk', 'jump', 'dash', 'slash', 'hurt'] as const;
+const slotOf = (player: MatchSnapshot['players'][number], index: number) => (player as { pi?: number }).pi ?? player.slot ?? index;
+const faceOf = (player: MatchSnapshot['players'][number]) => (player as { face?: number }).face ?? player.facing;
 const WIDTH = 1440;
 const HEIGHT = 810;
 const BAR_WIDTH = 140;
 
-export async function createPixiCombat(target: HTMLCanvasElement, initial: MatchSnapshot, teams?: readonly string[][], showPlayerCards = true) {
+export async function createPixiCombat(target: HTMLCanvasElement, initial: MatchSnapshot, teams?: readonly string[][], showPlayerCards = true, stageTime: StageTime = 'cycle') {
   const app = new Application();
   const ownedTextures: Texture[] = [];
   const ownedSources: ImageSource[] = [];
-  let arenaAtlas: ReturnType<typeof createArenaAtlas> | undefined;
+  const arenaAtlases: ReturnType<typeof createArenaAtlas>[] = [];
   const destroy = () => {
     app.destroy({ removeView: true }, { children: true });
     for (const texture of ownedTextures) texture.destroy(false);
     for (const source of ownedSources) source.destroy();
-    arenaAtlas?.destroy();
+    for (const atlas of arenaAtlases) atlas.destroy();
   };
 
   await app.init({
@@ -47,13 +52,20 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     viewport.addChild(world, hud);
     app.stage.addChild(viewport);
     const stage = STAGES_DATA[initial.stage] ?? STAGES_DATA[0];
-    const background = new Sprite(await Assets.load<Texture>(stageArtUrl(stage.id, initial.world.stageNightStart ? 'night' : 'day')));
-    background.width = WIDTH;
-    background.height = HEIGHT;
-    viewport.addChildAt(background, 0);
-    const art = createArenaAtlas(stage, Number(Boolean(initial.world.stageNightStart)), background.texture);
-    arenaAtlas = art;
+    const stageTextures = await Promise.all((['day', 'night'] as const).map(time => Assets.load<Texture>(stageArtUrl(stage.id, time))));
+    const backgrounds = stageTextures.map(texture => {
+      const sprite = new Sprite(texture);
+      sprite.anchor.set(.5);
+      sprite.scale.set(Math.max(WIDTH * 1.16 / texture.width, HEIGHT * 1.1 / texture.height));
+      sprite.position.set(WIDTH / 2, HEIGHT / 2);
+      return sprite;
+    });
+    viewport.addChildAt(backgrounds[0], 0);
+    viewport.addChildAt(backgrounds[1], 1);
+    stageTextures.forEach((texture, time) => arenaAtlases.push(createArenaAtlas(stage, time, texture)));
+    const art = arenaAtlases[0];
     const platforms = Array.from({ length: 16 }, (_, slot) => art.platform(slot > 0));
+    let platformNight = 0;
     const shots = Array.from({ length: 80 }, () => new Sprite(Texture.EMPTY));
     const particles = Array.from({ length: 128 }, () => art.particle());
     const hazards = Array.from({ length: 16 }, () => new Sprite(Texture.WHITE));
@@ -67,49 +79,54 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     const ultimateArtReady = ultimates.load(teams ? teams.flat().map(fighterId => ({ fighterId })) : initial.players);
 
     const ids = new Array<string>(MAX_PLAYERS).fill('');
-    initial.players.forEach((player, index) => {
-      const slot = (player as { pi?: number }).pi ?? index;
-      ids[slot] = player.fighterId;
-    });
-    const atlasById = new Map([...new Set(teams ? teams.flat() : ids.filter(Boolean))].map(id => {
-      const fighter = PRESIDENTS_DATA.find(data => data.id === id) ?? PRESIDENTS_DATA[0];
-      return [id, (async () => {
-        const art = await fighterAtlasArt(fighter);
-        if (!art) throw new Error(`Missing fighter atlas: ${id}`);
-        const source = new ImageSource({ resource: art.atlas });
-        ownedSources.push(source);
-        const makePose = (pose: typeof art.meta.poses[string]) => {
-          const [x, y, width, height] = pose.region;
-          const texture = new Texture({ source, frame: new Rectangle(x, y, width, height),
-            defaultAnchor: { x: pose.anchor[0] / width, y: pose.anchor[1] / height } });
-          ownedTextures.push(texture);
-          return { texture, scale: pose.scale };
-        };
-        const poses = new Map(Object.entries(art.meta.poses).filter(([key]) => animatedFighters.has(id) ||
-          clips.some(clip => (art.meta.animations[clip] ?? art.meta.animations.guard).frames[0].pose === key)).map(([key, pose]) => [key, makePose(pose)]));
-        const atlas = clips.map(clip => poses.get((art.meta.animations[clip] ?? art.meta.animations.guard).frames[0].pose)!);
-        return Object.assign(atlas, { poses, animations: art.meta.animations });
-      })()] as const;
+    initial.players.forEach((player, index) => { ids[slotOf(player, index)] = player.fighterId; });
+    const fighters = new Map(PRESIDENTS_DATA.map(fighter => [fighter.id, fighter]));
+    const roster = [...new Set((teams ? teams.flat() : ids).filter(Boolean))];
+    const atlasResults = await Promise.allSettled(roster.map(async id => {
+      const fighter = fighters.get(id);
+      const visual = fighter && await fighterAtlasArt(fighter);
+      if (!visual) throw new Error(`Missing fighter atlas: ${id}`);
+      const sources = new Map<HTMLImageElement, ImageSource>();
+      const textures = new Map<string, Texture>();
+      const sourceFor = (image: HTMLImageElement) => {
+        let source = sources.get(image);
+        if (!source) {
+          source = new ImageSource({ resource: image, scaleMode: 'linear' });
+          sources.set(image, source);
+          ownedSources.push(source);
+        }
+        return source;
+      };
+      const texture = (value: PoseVisual) => {
+        const key = (value.source === visual.atlas ? 'body:' : 'item:') + value.name;
+        let cached = textures.get(key);
+        if (!cached) {
+          const [x, y, w, h] = value.region;
+          // In Canvas the equipment overlay is drawn at the base pose size.
+          const logicalWidth = value.pose.region[2], logicalHeight = value.pose.region[3];
+          cached = new Texture({ source: sourceFor(value.source), frame: new Rectangle(x, y, w, h),
+            orig: new Rectangle(0, 0, logicalWidth, logicalHeight),
+            defaultAnchor: { x: value.pose.anchor[0] / logicalWidth, y: value.pose.anchor[1] / logicalHeight } });
+          textures.set(key, cached);
+          ownedTextures.push(cached);
+        }
+        return cached;
+      };
+      const guard = texture(atlasPose(visual, 'guard', 0));
+      const portrait = visual.portrait ? new Texture({ source: sourceFor(visual.portrait) }) : guard;
+      if (portrait !== guard) ownedTextures.push(portrait);
+      return [id, { art: visual, texture, portrait, guard }] as const;
     }));
-    // Wait for every upload source before constructing or destroying the scene.
-    const atlasResults = await Promise.allSettled(atlasById.values());
     await ultimateArtReady;
     const failed = atlasResults.find(result => result.status === 'rejected');
     if (failed?.status === 'rejected') throw failed.reason;
-    const readyAtlases = new Map<string, Awaited<ReturnType<typeof atlasById.get>>>();
-    const readyPoses = new Map<string, Texture[]>();
-    const emptyPoses: Texture[] = [];
-    for (const [id, pending] of atlasById) {
-      const atlas = await pending;
-      readyAtlases.set(id, atlas);
-      readyPoses.set(id, atlas.map(pose => pose.texture));
-    }
-    const visuals = await Promise.all(ids.map(async (id, slot) => {
-      const fighter = PRESIDENTS_DATA.find(data => data.id === id);
-      const atlas = await atlasById.get(id);
+    const readyAtlases = new Map<string, PixiAtlas>();
+    for (const result of atlasResults) if (result.status === 'fulfilled') readyAtlases.set(...result.value);
+    const visuals = ids.map((id, slot) => {
+      const fighter = fighters.get(id);
+      const atlas = readyAtlases.get(id);
       const root = new Container();
-      const body = new Sprite(atlas?.[0].texture ?? Texture.EMPTY);
-      body.scale.set(atlas?.[0].scale ?? 1);
+      const body = new Sprite(atlas?.guard ?? Texture.EMPTY);
       root.visible = false;
       root.addChild(body);
       world.addChild(root);
@@ -138,16 +155,14 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       ultimate.width = 0;
       card.addChild(panel, label, status, track, ultimate);
       (teams || !showPlayerCards ? unusedCards : hud).addChild(card);
-      return { root, hud: card, fighterId: id, body, poses: animatedFighters.has(id) ? [] : atlas?.map(pose => pose.texture) ?? [], atlas,
+      return { root, hud: card, body, poses: [],
         ultimate, ultimateWidth: BAR_WIDTH,
         setStatus: (damage: number, stocks: number) => { if (showPlayerCards && !teams) status.text = `${damage}% · ${stocks} vidas`; },
       };
-    }));
+    });
     for (const shot of shots) world.addChild(shot);
     world.addChild(ultimates.signatures);
     for (const particle of particles) world.addChild(particle);
-    const usePilotStage = stage.id === 'narino';
-    if (usePilotStage) background.tint = 0xbcc8d5;
     const shadows = visuals.map(visual => {
       const shadow = new Sprite(Texture.WHITE);
       shadow.anchor.set(.5);
@@ -159,13 +174,17 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       return shadow;
     });
     const sync = createFighterVisualSync(visuals);
-    const tagHUD = teams && createPixiTagHUD(hud, teams, id => readyPoses.get(id)?.[0] ?? Texture.EMPTY);
+    const tagHUD = teams && createPixiTagHUD(hud, teams, id => readyAtlases.get(id)?.portrait ?? Texture.EMPTY);
     const fallback = new Float32Array(MAX_PLAYERS * STRIDE);
+    const playersBySlot: Array<MatchSnapshot['players'][number] | undefined> = new Array(MAX_PLAYERS);
+    const bridgePose = new Int8Array(MAX_PLAYERS).fill(-1), bridgeStarted = new Float64Array(MAX_PLAYERS);
     const cameraFighters: VersusCameraFighter[] = Array.from({ length: 2 }, () => ({ cx: 0, y: 0, h: 0, dead: 1 }));
     const cameraView = { x: 720, y: 405, zoom: 1.25 };
     const applyCamera = (camera: { x: number; y: number; zoom: number }) => {
       world.scale.set(camera.zoom);
       world.position.set(WIDTH / 2 - camera.x * camera.zoom, HEIGHT / 2 - camera.y * camera.zoom);
+      for (const layer of backgrounds) layer.position.set(WIDTH / 2 - (camera.x - WIDTH / 2) * .15,
+        HEIGHT / 2 - (camera.y - 425) * .1);
     };
     app.canvas.className = target.className;
     app.canvas.setAttribute('aria-label', 'Arena multijugador WebGL');
@@ -174,19 +193,26 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       app,
       sync(state: Float32Array | null, snapshot: MatchSnapshot, tagState: Uint32Array | null = null,
         versus?: { previous: MatchSnapshot; blend: number }) {
+        const night = stageNightMix(stageTime, snapshot.tick, snapshot.world.stageNightStart);
+        backgrounds[1].alpha = night;
+        backgrounds[1].visible = night > 0;
+        backgrounds[0].visible = night < 1;
+        playersBySlot.fill(undefined);
+        snapshot.players.forEach((player, index) => { playersBySlot[slotOf(player, index)] = player; });
+        const viewAhead = state !== null;
         if (!state) {
           fallback.fill(0);
           for (let index = 0; index < snapshot.players.length; index++) {
             const p = snapshot.players[index];
-            const b = ((p as { pi?: number }).pi ?? p.slot ?? index) * STRIDE;
-            const prev = versus?.previous.players.find(q => q.slot === p.slot);
+            const b = slotOf(p, index) * STRIDE;
+            const prev = versus?.previous.players.find((q, i) => slotOf(q, i) === slotOf(p, index) && q.fighterId === p.fighterId);
             const smooth = prev && prev.stocks === p.stocks && Boolean(prev.dead) === Boolean(p.dead);
             const x = versus && smooth ? prev.x + (p.x - prev.x) * versus.blend : p.x;
             const y = versus && smooth ? prev.y + (p.y - prev.y) * versus.blend : p.y;
             fallback[b + Field.Active] = p.dead === 0 && p.stocks > 0 ? 1 : 0;
             fallback[b + Field.X] = x + p.w / 2;
             fallback[b + Field.Y] = y + p.h;
-            fallback[b + Field.Facing] = (p as { face?: number }).face ?? p.facing;
+            fallback[b + Field.Facing] = faceOf(p);
             fallback[b + Field.Pose] = p.stun > 0 ? 5 : p.atk ? 4 : p.dashT > 0 ? 3 : !p.on ? 2 : Math.abs(p.vx) > .4 ? 1 : 0;
             fallback[b + Field.Damage] = p.damage;
             fallback[b + Field.Ultimate] = Math.max(0, Math.min(1, p.ultCharge / 100));
@@ -195,10 +221,10 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
           state = fallback;
         }
         const camera = snapshot.world.camera;
-        if (versus && snapshot.players.length === 2) {
+        if (snapshot.players.length === 2) {
           for (let index = 0; index < snapshot.players.length; index++) {
             const p = snapshot.players[index];
-            const b = ((p as { pi?: number }).pi ?? p.slot ?? index) * STRIDE;
+            const b = slotOf(p, index) * STRIDE;
             const tracked = cameraFighters[index];
             tracked.cx = state[b + Field.X];
             tracked.y = state[b + Field.Y] - p.h;
@@ -215,47 +241,60 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
             Number.isFinite(camera.y) && Number.isFinite(camera.zoom) && camera.zoom > 0) {
           applyCamera(camera);
         } else {
-          world.scale.set(1);
-          world.position.set(0);
+          applyCamera({ x: WIDTH / 2, y: HEIGHT / 2, zoom: 1 });
         }
-        if (teams) {
-          for (let slot = 0; slot < 4; slot++) {
-            const id = (slot < 2 ? snapshot.players[slot]?.fighterId : snapshot.tagAssistIds?.[slot - 2]) ?? '';
-            const visual = visuals[slot];
-            if (visual.fighterId === id) continue;
-            visual.fighterId = id;
-            visual.atlas = readyAtlases.get(id);
-            visual.poses = animatedFighters.has(id) ? emptyPoses : readyPoses.get(id) ?? emptyPoses;
-          }
-          tagHUD?.(tagState, snapshot.tick);
-        }
+        tagHUD?.(tagState, snapshot.tick);
         sync(state);
+        const diagnostic: string[] | undefined = performanceDetailsEnabled ? [] : undefined;
         for (let i = 0; i < visuals.length; i++) {
-          const { body, atlas, fighterId } = visuals[i];
+          const { body, root } = visuals[i];
+          if (!root.visible) continue;
           const base = i * STRIDE;
           const poseIndex = state[base + Field.Pose];
-          const player = snapshot.players[i];
-          shadows[i].visible = usePilotStage && (poseIndex === 0 || poseIndex === 1 || poseIndex === 4) && Boolean(player?.on);
-          let pose = atlas?.[poseIndex];
-          if (atlas && animatedFighters.has(fighterId)) {
-            const [clip, time] = player ? spriteAction(player, snapshot.tick, Boolean(atlas.animations.dash)) :
-              [fighterId === 'aquiles' ? 'up' : 'slash', 24 - (snapshot.tagAssistTicks?.[i - 2] ?? 24)] as const;
-            const animation = atlas.animations[clip] ?? atlas.animations.guard;
-            pose = atlas.poses.get(frameAt(animation, time)) ?? pose;
+          if (poseIndex !== bridgePose[i]) { bridgePose[i] = poseIndex; bridgeStarted[i] = snapshot.tick; }
+          const player = playersBySlot[i];
+          const assistSeat = teams && i >= 2 && i < 4 ? i - 2 : -1;
+          const fighterId = player?.fighterId ?? (assistSeat >= 0 ? snapshot.tagAssistIds?.[assistSeat] : undefined);
+          const atlas = fighterId ? readyAtlases.get(fighterId) : undefined;
+          body.visible = Boolean(atlas);
+          shadows[i].visible = Boolean(player?.on) && poseIndex !== 2;
+          if (!atlas) continue;
+          const face = state[base + Field.Facing] < 0 ? -1 : 1;
+          const snapshotPose = player ? player.stun > 0 ? 5 : player.atk ? 4 : player.dashT > 0 ? 3 :
+            !player.on ? 2 : Math.abs(player.vx) > .4 ? 1 : 0 : -1;
+          let pose: PoseVisual;
+          if (player && snapshot.cine?.f === i) pose = atlasPose(atlas.art, 'ultimate', snapshot.cine.t);
+          else if (player && (!viewAhead || snapshotPose === poseIndex || player.winning || player.pickupT)) {
+            pose = resolveCombatSprite(atlas.art, player, snapshot.tick, face);
+          } else if (assistSeat >= 0 && !player) {
+            pose = atlasPose(atlas.art, fighterId === 'aquiles' ? 'up' : 'slash', 24 - (snapshot.tagAssistTicks?.[assistSeat] ?? 24));
+          } else {
+            const clip = bridgeClips[poseIndex] ?? 'guard';
+            pose = atlasPose(atlas.art, clip === 'dash' && !atlas.art.meta.animations.dash ? 'walk' : clip,
+              clip === 'guard' || clip === 'walk' ? snapshot.tick : Math.max(0, snapshot.tick - bridgeStarted[i]));
           }
-          const facing = state[base + Field.Facing] < 0 ? -1 : 1;
-          if (animatedFighters.has(fighterId) && poseIndex === 0) {
-            body.rotation = facing * (fighterId === 'aquiles' ? .055 : fighterId === 'bolivar' ? .09 : -.045);
-          } else if (body.rotation !== 0) body.rotation = 0;
-          if (pose) {
-            if (body.texture !== pose.texture) body.texture = pose.texture;
-            body.anchor.copyFrom(pose.texture.defaultAnchor!);
-            body.scale.set(body.scale.x < 0 ? -pose.scale : pose.scale, pose.scale);
-          }
+          const texture = atlas.texture(pose);
+          if (body.texture !== texture) { body.texture = texture; body.anchor.copyFrom(texture.defaultAnchor!); }
+          const sx = player?.squashX || 1, sy = player?.squashY || 1;
+          const shear = -face * sx * (pose.motion?.lean ?? 0);
+          const stretch = sy * (pose.motion?.stretch ?? 1);
+          body.skew.x = Math.atan2(shear, stretch);
+          body.y = -sy * (pose.motion?.lift ?? 0);
+          body.scale.set(face * sx * pose.pose.scale, Math.hypot(shear, stretch) * pose.pose.scale);
+          body.alpha = player && player.inv > 0 && snapshot.tick % 6 < 3 ? .48 : 1;
+          diagnostic?.push(`${i}:${fighterId}:${pose.clip}:${pose.name}`);
         }
+        if (diagnostic) app.canvas.dataset.atlasActors = diagnostic.join(',');
         ultimates.sync(snapshot);
         const main = snapshot.world.main;
         const ledges = snapshot.world.plats;
+        const nextLight = Number(night >= .5);
+        if (nextLight !== platformNight) {
+          platformNight = nextLight;
+          for (let i = 0; i < platforms.length; i++) platforms[i].texture = arenaAtlases[nextLight].platformTexture(i > 0);
+        }
+        const campal = snapshot.players.length >= 6;
+        const top = campal ? Math.min(...(ledges ?? []).map(p => p.by ?? p.y)) : 0;
         for (let i = 0; i < platforms.length; i++) {
           const geometry = i === 0 ? main : ledges?.[i - 1];
           const sprite = platforms[i];
@@ -263,7 +302,8 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
           if (geometry) {
             sprite.position.set(geometry.x, geometry.y);
             sprite.width = geometry.w;
-            sprite.height = ('h' in geometry ? Number(geometry.h) : 16) || 16;
+            sprite.height = i === 0 && 'h' in geometry ? Number(geometry.h) :
+              campal ? (snapshot.players.length === 8 && (ledges?.[i - 1]?.by ?? geometry.y) === top ? 7 : 12) : 16;
           }
         }
         for (let i = 0; i < shots.length; i++) {

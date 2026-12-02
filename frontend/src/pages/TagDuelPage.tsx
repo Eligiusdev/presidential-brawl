@@ -8,14 +8,15 @@ import { AI_STYLES, normalizeAIStyle } from '../config/aiStyles';
 import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS } from '../config/defaultConfig';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { FighterSelectionCard } from '../components/FighterSelectionCard';
-import { stageArtUrl } from '../engine/stageAtmosphere';
+import { PortraitCanvas } from '../components/PortraitCanvas';
+import { stageArtUrl, stageNightMix } from '../engine/stageAtmosphere';
 import { STAGES_DATA } from '../data/stages';
 import type { MatchSnapshot } from '../network/matchState';
 import { loadWasmSim } from '../sim/wasmSim';
-import type { HazardFrequency, PlayerAction } from '../types/game';
+import type { HazardFrequency, PlayerAction, StageTime } from '../types/game';
 
 type Teams = [string[], string[]];
-type Settings = { teams: Teams; stage: number; solo: boolean };
+type Settings = { teams: Teams; stage: number; solo: boolean; stageTime?: StageTime };
 type Action = PlayerAction | 'assist1' | 'assist2';
 const stepMs = 1000 / 60;
 const bindings = new Map<string, { seat: number; action: Action }>();
@@ -62,6 +63,7 @@ export function TagDuelPage() {
   const dialog = useRef<HTMLDialogElement>(null);
   const arenaStage = STAGES_DATA[stage];
   const fighter = PRESIDENTS_DATA.find(item => item.id === teams[preview.seat][preview.slot]);
+  const stagePreview = stageArtUrl(arenaStage.id, stageNightMix(config.video.stageTime, 0) >= .5 ? 'night' : 'day');
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [winner, setWinner] = useState<number | null>(null);
@@ -122,18 +124,20 @@ export function TagDuelPage() {
       if (typeof id !== 'number' || id < 1) throw Error('No se pudo crear el duelo.');
       free = () => wasm.free(id);
       const snapshot = () => wasm.snapshot(id) as MatchSnapshot & { winnerPi: number | null };
+      let previous = snapshot();
       const template = document.createElement('canvas');
-      template.className = 'tag-duel-canvas pixel-canvas';
-      const scene = await renderer.createPixiCombat(template, snapshot(), match.teams);
+      template.className = 'tag-duel-canvas';
+      const scene = await renderer.createPixiCombat(template, previous, match.teams, true, match.stageTime);
       if (cancelled) { scene.destroy(); return; }
       destroy = scene.destroy;
       scene.app.canvas.setAttribute('aria-label', 'Arena Duelo 3v3');
+      scene.app.canvas.dataset.stage = STAGES_DATA[previous.stage]?.id ?? arenaStage.id;
       host.appendChild(scene.app.canvas);
-      scene.sync(readScene(id), snapshot(), readTeam(id));
+      scene.sync(readScene(id), previous, readTeam(id), { previous, blend: 1 });
       scene.app.render();
       setReady(true);
 
-      let previous = performance.now();
+      let lastFrame = performance.now();
       let elapsed = 0;
       const inputs: Action[][] = [[], []];
       let appliedRules = rules.current;
@@ -145,13 +149,13 @@ export function TagDuelPage() {
         }
         if (pause.current) {
           clear();
-          previous = now;
+          lastFrame = now;
           elapsed = 0;
           frameId = requestAnimationFrame(frame);
           return;
         }
-        if (!document.hidden) elapsed += Math.min(stepMs * 5, now - previous);
-        previous = now;
+        if (!document.hidden) elapsed += Math.min(stepMs * 5, now - lastFrame);
+        lastFrame = now;
         if (elapsed >= stepMs) {
           inputs[0].length = inputs[1].length = 0;
           for (const key of keys) {
@@ -164,7 +168,10 @@ export function TagDuelPage() {
             elapsed -= stepMs;
           }
           const state = snapshot();
-          scene.sync(readScene(id), state, readTeam(id));
+          // Keep Tag on the same two-active-fighter camera as local Versus. The
+          // current Wasm view is authoritative; assist/reserve slots never drive the zoom.
+          scene.sync(readScene(id), state, readTeam(id), { previous, blend: 1 });
+          previous = state;
           scene.app.render();
           if (state.winnerPi === 0 || state.winnerPi === 1) {
             setWinnerId(state.players.find(player => player.slot === state.winnerPi)?.fighterId);
@@ -203,7 +210,7 @@ export function TagDuelPage() {
     setReady(false);
     setWinner(null);
     setError('');
-    setMatch({ teams, stage, solo });
+    setMatch({ teams, stage, solo, stageTime: config.video.stageTime });
   };
   const touchAction = (action: Action, down: boolean) => {
     if (down) touch.current.add(action);
@@ -256,17 +263,23 @@ export function TagDuelPage() {
     <div className="tag-duel-teams">
       {teams.map((team, seat) => <fieldset key={seat}>
         <legend>Equipo {seat + 1}</legend>
-        {team.map((id, slot) => <label key={slot}>{slot === 0 ? 'Titular' : `Reserva ${slot}`}
-          <select value={id} onFocus={() => setPreview({ seat, slot })} onChange={event => {
-            setPreview({ seat, slot });
-            const picked = event.target.value;
-            setTeams(current => current.map((roster, i) =>
-              i === seat ? roster.map((fighter, member) => member === slot ? picked : fighter) : roster) as Teams);
-          }}>
-            {PRESIDENTS_DATA.map(fighter => <option key={fighter.id} value={fighter.id}
-              disabled={team.some((other, index) => index !== slot && other === fighter.id)}>{fighter.name}</option>)}
-          </select>
-        </label>)}
+        {team.map((id, slot) => {
+          const member = PRESIDENTS_DATA.find(item => item.id === id);
+          return <div key={slot} className="flex min-w-0 items-center gap-2">
+            {member && <span aria-hidden="true" className="shrink-0 rounded bg-[#0a1729]"><PortraitCanvas president={member} className="h-9 w-9 object-contain" /></span>}
+            <label className="min-w-0 flex-1">{slot === 0 ? 'Titular' : `Reserva ${slot}`}
+              <select value={id} onFocus={() => setPreview({ seat, slot })} onChange={event => {
+                setPreview({ seat, slot });
+                const picked = event.target.value;
+                setTeams(current => current.map((roster, i) =>
+                  i === seat ? roster.map((fighter, member) => member === slot ? picked : fighter) : roster) as Teams);
+              }}>
+                {PRESIDENTS_DATA.map(fighter => <option key={fighter.id} value={fighter.id}
+                  disabled={team.some((other, index) => index !== slot && other === fighter.id)}>{fighter.name}</option>)}
+              </select>
+            </label>
+          </div>;
+        })}
       </fieldset>)}
     </div>
     <div className="tag-duel-teams">
@@ -281,7 +294,7 @@ export function TagDuelPage() {
       {fighter && <FighterSelectionCard fighter={fighter}
         label={`Equipo ${preview.seat + 1} · ${preview.slot === 0 ? 'Titular' : `Reserva ${preview.slot}`}`} selected />}
       <figure className="overflow-hidden rounded-lg bg-[#111e34]">
-        <img className="aspect-video w-full object-cover" src={stageArtUrl(arenaStage.id, 'day')} alt="" />
+        <img className="aspect-video w-full object-cover" src={stagePreview} alt="" />
         <figcaption className="p-2 text-sm">{arenaStage.name} · {arenaStage.city}</figcaption>
       </figure>
     </div>

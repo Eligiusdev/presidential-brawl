@@ -2139,8 +2139,7 @@ export class PixelRenderer extends LegacyFighterGeometry {
       ctx.fillRect(-1.5 * pxScale, -8 * pxScale, 3 * pxScale, 16 * pxScale);
       ctx.restore();
     }
-    if (!sprite.drawn && fighterArtPath(f.d)) paintFighterThumbnail(ctx, f.d, f.face, pxScale);
-    else if (!sprite.drawn) {
+    if (!sprite.drawn && !paintFighterThumbnail(ctx, f.d, f.face, pxScale)) {
       const pose = (f as {moves?:unknown}).moves ? this.fightingPose(f,T) : this.solveBlendedPose(f, T, memKey);
       const ras = this.rasterBody(f, pose, T, isFlash, false);
       ras.applyChromaticOutline(useOutline && !isFlash);
@@ -3102,9 +3101,12 @@ export class PixelRenderer extends LegacyFighterGeometry {
     const mainOutline = tintOutlineHex(world.stage.palette.platformMain, 0.3);
     const floatOutline = tintOutlineHex(world.stage.palette.floatMain, 0.28);
     if (illustrated) {
-      paintIllustratedPlatform(ctx, world.stage, night, mx, my, mw, mh, false, sw, stageArt(world.stage.id, night >= .5 ? 'night' : 'day'));
+      const art = stageArt(world.stage.id, night >= .5 ? 'night' : 'day');
+      paintIllustratedPlatform(ctx, world.stage, night, mx, my, mw, mh, false, sw, art);
+      const top = campal ? Math.min(...world.plats.map(p => p.by ?? p.y)) : 0;
       for (const p of world.plats) {
-        if (!campal) paintIllustratedPlatform(ctx, world.stage, night, sx(p.x), sy(p.y), sw(p.w), sw(16), true, sw, stageArt(world.stage.id, night >= .5 ? 'night' : 'day'));
+        const raised = world.fighters.length === 8 && (p.by ?? p.y) === top;
+        paintIllustratedPlatform(ctx, world.stage, night, sx(p.x), sy(p.y), sw(p.w), sw(campal ? raised ? 7 : 12 : 16), true, sw, art);
       }
     } else {
       this.pxRect(ctx, mx - 1, my - 1, mw + 2, mh + 2, mainOutline);
@@ -3140,7 +3142,7 @@ export class PixelRenderer extends LegacyFighterGeometry {
 
     }
 
-    if (campal) {
+    if (campal && !illustrated) {
       const top = Math.min(...world.plats.map(p => p.by ?? p.y));
       for (const p of world.plats) {
         const px = sx(p.x), py = sy(p.y), pw = sw(p.w);
