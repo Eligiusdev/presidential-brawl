@@ -30,6 +30,18 @@ const spikes: FrameSpike[] = [];
 const eventCounts = new Map<string, number>();
 const traffic = new Map<string, { messages: number; bytes: number }>();
 let onlineSince = 0;
+let predictedFrames = 0;
+let predictionFrames = 0;
+
+export function recordPredictionFrame(active: boolean) {
+  if (!enabled) return;
+  predictionFrames++;
+  if (active) predictedFrames++;
+}
+
+export function predictionCoverage() {
+  return predictionFrames ? Math.round(100 * predictedFrames / predictionFrames) : null;
+}
 let longTasks: PerformanceObserver | undefined;
 
 export function startOnlinePerformance() {
@@ -38,6 +50,7 @@ export function startOnlinePerformance() {
   traffic.clear();
   eventCounts.clear();
   onlineSince = performance.now();
+  predictedFrames = predictionFrames = 0;
   if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
     longTasks?.disconnect();
     longTasks = new PerformanceObserver(list => {

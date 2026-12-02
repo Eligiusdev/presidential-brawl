@@ -20,22 +20,24 @@ type snapshotFrame struct {
 
 type Client struct {
 	CompactSnapshots bool
-	conn          *websocket.Conn
-	mu            sync.Mutex
-	alive         bool
-	slot          int
-	snapshots     chan snapshotFrame
-	confirmations chan snapshotFrame
-	stopped       chan struct{}
-	stopOnce      sync.Once
+	conn             *websocket.Conn
+	mu               sync.Mutex
+	alive            bool
+	slot             int
+	snapshots        chan snapshotFrame
+	confirmations    chan snapshotFrame
+	rollbackStreams  chan snapshotFrame
+	stopped          chan struct{}
+	stopOnce         sync.Once
 }
 
 func NewClient(conn *websocket.Conn) *Client {
 	c := &Client{
 		conn: conn, alive: true, slot: -1,
-		snapshots:     make(chan snapshotFrame, 1),
-		confirmations: make(chan snapshotFrame, 1),
-		stopped:       make(chan struct{}),
+		snapshots:       make(chan snapshotFrame, 1),
+		confirmations:   make(chan snapshotFrame, 1),
+		rollbackStreams: make(chan snapshotFrame, 1),
+		stopped:         make(chan struct{}),
 	}
 	go c.writeSnapshots()
 	return c
@@ -88,6 +90,7 @@ func (c *Client) writeSnapshots() {
 			case <-c.stopped:
 				return
 			case frame = <-c.confirmations:
+			case frame = <-c.rollbackStreams:
 			case frame = <-c.snapshots:
 			}
 		}
@@ -136,29 +139,20 @@ func (c *Client) Close(code websocket.StatusCode, reason string) {
 	_ = c.conn.Close(code, reason)
 }
 
-// Confirmed inputs use a bounded, expiring queue. Large checkpoints remain
-// opportunistic and never enter that queue.
+// Stream tails never displace a response to explicit gap recovery.
+func (c *Client) QueueRollbackStream(data []byte) {
+	c.queueLatest(c.rollbackStreams, snapshotFrame{kind: websocket.MessageText, data: data, expires: time.Now().Add(45 * time.Millisecond)})
+}
+
 func (c *Client) TrySendRollback(reply RollbackSync) error {
-	if len(reply.Checkpoint) == 0 {
-		data, err := json.Marshal(reply)
-		if err != nil {
-			return err
-		}
-		c.queueLatest(c.confirmations, snapshotFrame{kind: websocket.MessageText, data: data, expires: time.Now().Add(45 * time.Millisecond)})
-		return nil
-	}
-	if len(reply.Checkpoint) > 0 && len(c.snapshots) != 0 {
-		return nil
-	}
-	if !c.mu.TryLock() {
-		return nil
-	}
-	defer c.mu.Unlock()
 	data, err := json.Marshal(reply)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), snapshotWriteTimeout)
-	defer cancel()
-	return c.conn.Write(ctx, websocket.MessageText, data)
+	ttl := 45 * time.Millisecond
+	if len(reply.Checkpoint) != 0 {
+		ttl = 250 * time.Millisecond
+	}
+	c.queueLatest(c.confirmations, snapshotFrame{kind: websocket.MessageText, data: data, expires: time.Now().Add(ttl)})
+	return nil
 }

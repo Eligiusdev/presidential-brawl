@@ -6,7 +6,7 @@ import { encodeBinaryInput, inputIsDue, inputMask, techniqueInputMask, type Sent
 import { ROOM_PROTOCOL, ROOM_RESUME_MS } from '../network/roomProtocol.mjs';
 import { AdaptiveRenderQuality, onlineRenderSize } from '../engine/renderPerformance';
 import { preloadMatchArt } from '../engine/matchArt';
-import { clearPerformanceSamples, performanceMetricsEnabled, samplePerformance, markOnlinePerformance, recordOnlineFrame, startOnlinePerformance } from '../engine/performanceMetrics';
+import { clearPerformanceSamples, performanceMetricsEnabled, samplePerformance, markOnlinePerformance, recordOnlineFrame, recordPredictionFrame, startOnlinePerformance } from '../engine/performanceMetrics';
 import { VictoryShowcase } from './VictoryShowcase';
 import { sound } from '../audio/soundEngine';
 import { useEffect, useRef, useState } from 'react';
@@ -33,6 +33,7 @@ import { TouchControls } from './TouchControls';
 const onlineOptions = new URLSearchParams(window.location.search);
 const pixiSetting = onlineOptions.get('pixi');
 const rollbackSetting = onlineOptions.get('rollback');
+const preferRollbackStream = onlineOptions.get('rollbackSync') !== 'poll';
 const jumpInputMask = inputMask(new Set(['jump']));
 const keys = new Map<string, PlayerAction>();
 for (const bindings of [DEFAULT_P1_KEYS, DEFAULT_P2_KEYS]) {
@@ -307,7 +308,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         samplePerformance('network', cost);
         if (data.type === 'snapshot' || data.type === 'rollbackSync') {
           const bytes = wireBytes ?? (typeof event.data === 'string' ? new Blob([event.data]).size : event.data.byteLength);
-          markOnlinePerformance(data.type === 'snapshot' ? 'snapshot' : data.checkpoint ? 'checkpoint' : 'confirmed inputs', bytes, cost, networkStart);
+          markOnlinePerformance(data.type === 'snapshot' ? 'snapshot' : data.checkpoint ? 'checkpoint' : data.syncRequest === undefined ? 'confirmed stream' : 'confirmed inputs', bytes, cost, networkStart);
         }
       }
       if (data.type === 'rollbackSync') {
@@ -514,7 +515,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         if (!stopped && sim.onlineCheckpointVersion === serverCheckpointVersion.current) {
           readRenderView = sim.onlineRenderView;
           if (!readRenderView) pixiUnavailable = true;
-          if (rollbackEnabled && sim.online) rollbackTimeline.current = new LiveRollback(sim.online, slot, () => ++rollbackRequestId.current);
+          if (rollbackEnabled && sim.online) rollbackTimeline.current = new LiveRollback(sim.online, slot, () => ++rollbackRequestId.current, preferRollbackStream);
         }
       }).catch(() => {});
     }
@@ -568,10 +569,13 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       const rollbackStart = performance.now();
       const predicted = (pixi || pixiUnavailable)
         ? rollback?.update(now, actions(), buffer.latest.frame ?? 0, Boolean(pixi)) : undefined;
-      const predicting = Boolean(predicted) || Boolean(pixi && rollback?.hasRenderView(buffer.latest.frame ?? 0));
+      const predicting = Boolean(predicted) || Boolean(pixi && rollback?.hasRenderView(buffer.latest.frame ?? 0, now));
       if (rollback) {
         const rollbackCost = performance.now() - rollbackStart;
-        if (measuringFrame) samplePerformance('rollback', rollbackCost);
+        if (measuringFrame) {
+          samplePerformance('rollback', rollbackCost);
+          recordPredictionFrame(predicting);
+        }
         if (rollback.corrections !== previousCorrections || rollback.checkpoints !== previousCheckpoints || rollbackCost > 8) {
           markOnlinePerformance(rollback.checkpoints !== previousCheckpoints ? 'apply checkpoint' :
             rollback.corrections !== previousCorrections ? 'reconcile inputs' : 'slow prediction', undefined, rollbackCost, rollbackStart);
@@ -588,7 +592,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       let cost: number;
       if (pixi && readRenderView) {
         const bridgeStart = performance.now();
-        const view = rollback?.renderView(buffer.latest.frame ?? 0, readRenderView) ?? null;
+        const view = rollback?.renderView(buffer.latest.frame ?? 0, now, readRenderView) ?? null;
         pixi.sync(view, buffer.latest, null, duel ? { previous: buffer.previous, blend } : undefined);
         const drawStart = performance.now();
         if (measuringFrame) samplePerformance(view ? 'bridge' : 'bridgeFallback', drawStart - bridgeStart);

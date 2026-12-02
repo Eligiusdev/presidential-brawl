@@ -116,6 +116,25 @@ describe('server-frontend room communication', () => {
     const attacking = await creator.next(m => m.type === 'snapshot' && m.players[1]?.atk?.spec?.ph?.length > 0, 3000);
     expect(attacking.players[1].atk.spec.ph[0].a).toHaveLength(2);
     expect(attacking.players[1].atk.spec.ph[0].hb).toBeDefined();
+
+    // Mixed clients during a rollout: the upgraded socket opts in;
+    // the other still gets regular states without unsolicited messages.
+    creator.send({ type: 'rollbackSync', syncRequest: 1, stream: true });
+    const baseline = await creator.next(m => m.type === 'rollbackSync' && m.syncRequest === 1);
+    expect(baseline.stream).toBe(true);
+    expect(baseline.checkpoint).toBeDefined();
+    joiner.send({ type: 'input', seq: 3, actions: ['jump'] });
+    const pushed = await creator.next(m => m.type === 'rollbackSync' && m.stream && m.syncRequest === undefined
+      && m.inputs?.some((entry: any) => entry.slots[1].seq === 3 && entry.slots[1].held.includes('jump')));
+    const later = await creator.next(m => m.type === 'rollbackSync' && m.stream && m.syncRequest === undefined && m.frame > pushed.frame);
+    expect(later.inputs.length).toBeLessThanOrEqual(6);
+    expect(later.inputs.at(-1).frame).toBe(later.frame);
+    expect(later.inputs[0].frame).toBeLessThanOrEqual(pushed.frame);
+    expect(joiner.inbox.some(m => m.type === 'rollbackSync')).toBe(false);
+    joiner.send({ type: 'rollbackSync', syncRequest: 2, matchId: baseline.matchId, afterFrame: pushed.frame });
+    const polled = await joiner.next(m => m.type === 'rollbackSync' && m.syncRequest === 2);
+    expect(polled.stream).toBeUndefined();
+    expect(polled.inputs[0].frame).toBe(pushed.frame + 1);
   });
 
   it.each([4, 8])('starts a room with %i players and confirms movement to every client', async capacity => {

@@ -27,6 +27,7 @@ const (
 )
 
 type ClientMessage struct {
+	RollbackStream bool `json:"stream,omitempty"`
 	SyncRequest int `json:"syncRequest,omitempty"`
 	MatchID int `json:"matchId,omitempty"`
 	AfterFrame *int `json:"afterFrame,omitempty"`

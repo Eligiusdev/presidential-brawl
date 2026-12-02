@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"sync"
 	"time"
@@ -108,6 +109,15 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 
 		room.ClockMS += elapsed
 		snapshotDue := false
+		beforeFrame := room.Match.Frame
+		var streamClients []*rooms.Client
+		for _, p := range room.Players {
+			if p != nil && p.WS != nil && p.RollbackStreamWS == p.WS {
+				streamClients = append(streamClients, p.WS)
+			}
+		}
+		// A new match still requires the bootstrap request before recording.
+		recordInputs := room.WantsConfirmedInputsLocked(now, len(streamClients) != 0)
 		for room.ClockMS >= stepMS && room.Standings == nil {
 			room.ClockMS -= stepMS
 			matchSlots := room.MatchSlots
@@ -117,7 +127,9 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 			}
 			inputs := make([][]string, len(matchSlots))
 			var sequences []int
-			if room.WantsConfirmedInputsLocked(now) { sequences = make([]int, len(matchSlots)) }
+			if recordInputs {
+				sequences = make([]int, len(matchSlots))
+			}
 			for mi, si := range matchSlots {
 				if sequences != nil { sequences[mi] = -1 }
 				if si < 0 || si >= len(room.Players) { inputs[mi] = []string{}; continue }
@@ -142,6 +154,15 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 			if sequences != nil { room.RecordConfirmedLocked(inputs, sequences) }
 			if step%2 == 0 || room.Standings != nil {
 				snapshotDue = true
+			}
+		}
+		if recordInputs && len(streamClients) != 0 && room.Match.Frame/2 > beforeFrame/2 {
+			if reply := room.RollbackStreamLocked(); len(reply.Inputs) != 0 {
+				if data, err := json.Marshal(reply); err == nil {
+					for _, client := range streamClients {
+						client.QueueRollbackStream(data)
+					}
+				}
 			}
 		}
 		if !snapshotDue {

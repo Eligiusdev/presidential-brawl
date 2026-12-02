@@ -319,6 +319,12 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 			player.RollbackCheckpointAt = now
 		}
 		reply.SyncRequest = msg.SyncRequest
+		if msg.RollbackStream {
+			player.RollbackStreamWS = c
+			reply.Stream = true
+		} else {
+			player.RollbackStreamWS = nil
+		}
 		room.Mu().Unlock()
 		if err == nil {
 			_ = c.TrySendRollback(reply)

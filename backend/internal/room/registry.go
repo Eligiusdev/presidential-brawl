@@ -28,6 +28,7 @@ type PendingInput struct {
 
 type Player struct {
 	RollbackSyncAt time.Time
+	RollbackStreamWS *Client
 	RollbackCheckpointAt time.Time
 	Token      string
 	ClientID   string

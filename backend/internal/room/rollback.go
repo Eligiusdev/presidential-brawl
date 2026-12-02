@@ -22,6 +22,7 @@ type ConfirmedFrame struct {
 }
 
 type RollbackSync struct {
+	Stream      bool             `json:"stream,omitempty"`
 	SyncRequest int              `json:"syncRequest,omitempty"`
 	Type        string           `json:"type"`
 	MatchID     int              `json:"matchId"`
@@ -33,6 +34,25 @@ type RollbackSync struct {
 }
 
 const confirmedHistorySize = 32
+const streamedHistorySize = 6
+
+// RollbackStreamLocked returns the same short overlapping tail for all
+// subscribed sockets. A replaced/dropped packet is recoverable from the next
+// tail; larger gaps are filled by the existing request/checkpoint path.
+func (r *Room) RollbackStreamLocked() RollbackSync {
+	frame := r.Match.Frame
+	reply := r.rollbackReplyLocked()
+	for f := max(1, frame-streamedHistorySize+1); f <= frame; f++ {
+		entry := r.rollback.frames[f%confirmedHistorySize]
+		if entry.Frame != f {
+			reply.Inputs = reply.Inputs[:0]
+			continue
+		}
+		reply.Inputs = append(reply.Inputs, entry)
+	}
+	reply.Stream = true
+	return reply
+}
 
 type rollbackHistory struct {
 	match        *sim.Match
@@ -50,8 +70,8 @@ func (r *Room) syncHistory() {
 }
 
 // RecordConfirmedLocked records inputs by simulation slot after Match.Step.
-func (r *Room) WantsConfirmedInputsLocked(now time.Time) bool {
-	return r.rollback.match == r.Match && now.Before(r.rollback.activeUntil)
+func (r *Room) WantsConfirmedInputsLocked(now time.Time, streaming bool) bool {
+	return r.rollback.match == r.Match && (streaming || now.Before(r.rollback.activeUntil))
 }
 
 func (r *Room) ClearRollbackLocked() {
@@ -67,11 +87,7 @@ func (r *Room) RecordConfirmedLocked(inputs [][]string, sequences []int) {
 	r.rollback.frames[frame%confirmedHistorySize] = ConfirmedFrame{Frame: frame, Slots: slots}
 }
 
-// RollbackSyncLocked returns recent confirmed inputs, or a replacement
-// checkpoint when changing match or when the requested history expired.
-func (r *Room) RollbackSyncLocked(matchID int, after *int, allowCheckpoint bool) (RollbackSync, error) {
-	r.syncHistory()
-	r.rollback.activeUntil = time.Now().Add(2 * time.Second)
+func (r *Room) rollbackReplyLocked() RollbackSync {
 	frame := r.Match.Frame
 	reply := RollbackSync{Type: "rollbackSync", MatchID: r.rollback.id, Frame: frame, RoomSlots: slices.Clone(r.MatchSlots)}
 	if len(reply.RoomSlots) == 0 {
@@ -80,6 +96,15 @@ func (r *Room) RollbackSyncLocked(matchID int, after *int, allowCheckpoint bool)
 			reply.RoomSlots[i] = i
 		}
 	}
+	return reply
+}
+
+// RollbackSyncLocked returns recent confirmed inputs, or a checkpoint.
+func (r *Room) RollbackSyncLocked(matchID int, after *int, allowCheckpoint bool) (RollbackSync, error) {
+	r.syncHistory()
+	r.rollback.activeUntil = time.Now().Add(2 * time.Second)
+	reply := r.rollbackReplyLocked()
+	frame := reply.Frame
 	if matchID == r.rollback.id && after != nil && *after >= 0 && *after <= frame && frame-*after <= confirmedHistorySize {
 		for i := *after + 1; i <= frame; i++ {
 			entry := r.rollback.frames[i%confirmedHistorySize]

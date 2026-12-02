@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { performanceDetailsEnabled, performanceSummary } from '../engine/performanceMetrics';
+import { performanceDetailsEnabled, performanceSummary, predictionCoverage } from '../engine/performanceMetrics';
 
 const read = () => performanceSummary();
 const latency = (sample?: ReturnType<typeof read>[string]) =>
@@ -10,9 +10,9 @@ export function OnlineDiagnostics() {
 }
 
 function CompactOnlineDiagnostics() {
-  const [stats, setStats] = useState<ReturnType<typeof read>>({});
+  const [{ stats, prediction }, setStats] = useState({ stats: {} as ReturnType<typeof read>, prediction: null as number | null });
   useEffect(() => {
-    const refresh = () => { if (!document.hidden) setStats(read()); };
+    const refresh = () => { if (!document.hidden) setStats({ stats: read(), prediction: predictionCoverage() }); };
     const timer = window.setInterval(refresh, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -22,6 +22,7 @@ function CompactOnlineDiagnostics() {
     <div>Ping WebSocket: {latency(stats.rtt)}</div>
     <div>Toque → confirmación: {latency(stats.ack)}</div>
     <div>Intervalo entre estados: {latency(stats.wireSnapshot)}</div>
+    {prediction !== null && <div>Predicción activa: {prediction}%</div>}
     <div>{frame?.p50 ? Math.round(1000 / frame.p50) : '—'} FPS · cuadro: {latency(frame)}</div>
   </aside>;
 }
