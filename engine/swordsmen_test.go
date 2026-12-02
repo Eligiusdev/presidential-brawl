@@ -12,6 +12,12 @@ func TestSwordsmenUltimateRollback(t *testing.T) {
 		{"ohiggins", "dashStrike", "beam", ""},
 		{"elcid", "spawnProjectile", "ground", ""},
 		{"wallace", "spawnZone", "ground", "slow"},
+		{"washington", "spawnEntity", "ground", "clear"},
+		{"artigas", "spawnZone", "ring", "pull"},
+		{"alejandro", "arenaEffect", "beam", ""},
+		{"cesar", "spawnProjectile", "slash", ""},
+		{"musashi", "dashStrike", "slash", "speed"},
+		{"gengis", "spawnEntity", "slash", ""},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)

@@ -51,8 +51,8 @@ done
 
 native_swordsmen=$(sed -n 's/.*swordsmen-hash-//p' <<<"$native_log")
 wasm_swordsmen=$(sed -n 's/.*swordsmen-hash-//p' <<<"$wasm_log")
-if [[ $(wc -l <<<"$native_swordsmen") -ne 6 || "$native_swordsmen" != "$wasm_swordsmen" ]]; then
+if [[ $(wc -l <<<"$native_swordsmen") -ne 12 || "$native_swordsmen" != "$wasm_swordsmen" ]]; then
   printf 'Swordsmen ultimate parity mismatch\n' >&2
   exit 1
 fi
-printf 'Swordsmen ultimate parity verified for six fighters\n'
+printf 'Swordsmen ultimate parity verified for twelve fighters\n'
