@@ -421,6 +421,7 @@ func (m *Match) contactUltimate(u *UltEffect, f, o *Fighter, phase int, toward i
 	category := f.D.Category
 	angle := -46.0
 	switch {
+	case finished && hasFlag(u, "launch"): angle = -90
 	case prof.Travel == "cavalry": angle = -27
 	case prof.Travel == "sweep" && spec.ID == "ult_lincoln": angle = -38
 	case category == "zone": if finished { angle = -45 } else { angle = -20 }

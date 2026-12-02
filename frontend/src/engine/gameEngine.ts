@@ -1763,7 +1763,7 @@ export class GameEngine {
     const dir = toward || (o.cx >= origin.x ? 1 : -1);
     const finished = phase === spec.hits - 1;
     const category = f.balance ? ultimateCategory(f.d.id) : undefined;
-    const angle = profile.travel === 'cavalry' ? -27 : profile.travel === 'sweep' && spec.id === 'ult_lincoln' ? -38
+    const angle = finished && profile.flags.includes('launch') ? -90 : profile.travel === 'cavalry' ? -27 : profile.travel === 'sweep' && spec.id === 'ult_lincoln' ? -38
       : category === 'zone' ? (finished ? -45 : -20)
       : category === 'sweep' ? -23 : profile.shape === 'beam' ? -75 : profile.shape === 'ground' ? -32 : -46;
     // The design's knockback is in pixels per second. The engine uses pixels per tick.

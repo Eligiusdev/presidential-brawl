@@ -2,7 +2,7 @@ package sim
 
 import "testing"
 
-func TestSwordsmenUltimateRollback(t *testing.T) {
+func TestRosterUltimateRollback(t *testing.T) {
 	for _, fixture := range []struct {
 		id, primitive, shape, flag string
 	}{
@@ -18,6 +18,12 @@ func TestSwordsmenUltimateRollback(t *testing.T) {
 		{"cesar", "spawnProjectile", "slash", ""},
 		{"musashi", "dashStrike", "slash", "speed"},
 		{"gengis", "spawnEntity", "slash", ""},
+		{"petro", "spawnZone", "beam", "launch"},
+		{"santos", "spawnZone", "ring", "clear"},
+		{"batlle", "spawnZone", "beam", "slow"},
+		{"cardenas", "spawnProjectile", "beam", ""},
+		{"nkrumah", "spawnZone", "orb", "pull"},
+		{"mandela", "arenaEffect", "ring", "heal"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -49,7 +55,21 @@ func TestSwordsmenUltimateRollback(t *testing.T) {
 			if !m.Restore(before) || replay() != hash {
 				t.Fatal("ultimate diverged after restoring state")
 			}
-			t.Logf("swordsmen-hash-%s=%s", fixture.id, hash)
+			t.Logf("roster-ultimate-hash-%s=%s", fixture.id, hash)
 		})
+	}
+}
+
+func TestPetroFinisherLaunchesVertically(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"petro", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	ultimate := m.UltEffects[0]
+	rival := m.Fighters[1]
+	m.contactUltimate(ultimate, m.Fighters[0], rival, ultimate.Spec.Hits-1, 1)
+	if rival.VY >= 0 || rival.VX < -0.001 || rival.VX > 0.001 {
+		t.Fatalf("expected a vertical launch, got vx=%f vy=%f", rival.VX, rival.VY)
 	}
 }
