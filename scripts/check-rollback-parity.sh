@@ -51,8 +51,8 @@ done
 
 native_roster=$(sed -n 's/.*roster-ultimate-hash-//p' <<<"$native_log")
 wasm_roster=$(sed -n 's/.*roster-ultimate-hash-//p' <<<"$wasm_log")
-if [[ $(wc -l <<<"$native_roster") -ne 66 || "$native_roster" != "$wasm_roster" ]]; then
+if [[ $(wc -l <<<"$native_roster") -ne 73 || "$native_roster" != "$wasm_roster" ]]; then
   printf 'Roster ultimate parity mismatch\n' >&2
   exit 1
 fi
-printf 'Roster ultimate parity verified for sixty-six fighters\n'
+printf 'Roster ultimate parity verified for all seventy-three fighters\n'

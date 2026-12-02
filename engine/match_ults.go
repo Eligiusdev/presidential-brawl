@@ -287,8 +287,8 @@ func (m *Match) updateUltEffects() {
 			m.advanceSpecialized(u, f, o)
 			if f.Balance && f.Dead <= 0 && u.T >= u.Dur {
 				rec := Data().Budgets[f.D.Category].Whiff
-				if f.ID == "ricaurte" { rec = 24 }
 				if u.Specialized.Landed { rec = 0 }
+				if f.ID == "ricaurte" { rec = 24 }
 				f.UltimateRecovery = int(math.Max(float64(f.UltimateRecovery), float64(rec)))
 			}
 			if u.T < u.Dur { next = append(next, u) }

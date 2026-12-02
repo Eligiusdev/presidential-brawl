@@ -3,7 +3,7 @@ package sim
 import "testing"
 
 func TestRosterUltimateRollback(t *testing.T) {
-	for _, fixture := range []struct {
+	fixtures := []struct {
 		id, primitive, shape, flag string
 	}{
 		{"bolivar", "dashStrike", "slash", ""},
@@ -72,7 +72,20 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"diazcanel", "spawnProjectile", "ground", "clear"},
 		{"ortega", "arenaEffect", "block", "late"},
 		{"simo", "spawnProjectile", "beam", ""},
-	} {
+		{"sarmiento", "spawnZone", "orb", "launch"},
+		{"alfaro", "spawnEntity", "block", ""},
+		{"espartaco", "spawnEntity", "ground", "reflect"},
+		{"ricaurte", "spawnZone", "ring", ""},
+		{"abelardo", "dashStrike", "slash", "launch"},
+		{"xijinping", "spawnProjectile", "ground", "clear"},
+		{"kimjongun", "dashStrike", "slash", "late"},
+	}
+	covered := make(map[string]bool, len(fixtures))
+	for _, fixture := range fixtures {
+		if covered[fixture.id] || Data().Presidents[fixture.id] == nil {
+			t.Fatalf("invalid or duplicate fixture: %s", fixture.id)
+		}
+		covered[fixture.id] = true
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
 			if err != nil {
@@ -105,6 +118,11 @@ func TestRosterUltimateRollback(t *testing.T) {
 			}
 			t.Logf("roster-ultimate-hash-%s=%s", fixture.id, hash)
 		})
+	}
+	for id := range Data().Presidents {
+		if !covered[id] {
+			t.Errorf("missing ultimate fixture for %s", id)
+		}
 	}
 }
 
