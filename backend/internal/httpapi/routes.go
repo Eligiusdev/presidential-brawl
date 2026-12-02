@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	sim "github.com/presidential-brawl/engine"
+	"github.com/presidential-brawl/server/contract"
 	rooms "github.com/presidential-brawl/server/internal/room"
 	"github.com/presidential-brawl/server/internal/ws"
 )
@@ -14,7 +16,7 @@ func RegisterRoutes(mux *http.ServeMux, wsSrv *ws.Server) {
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		fmt.Fprintf(w, `{"status":"ok","rooms":"state-ws","roomProtocol":%d}`, 1)
+		fmt.Fprintf(w, `{"status":"ok","rooms":"state-ws","roomProtocol":%d,"moveBookVersion":%d}`, contract.Protocol, sim.Data().MoveBookVersion)
 	})
 	mux.HandleFunc("/api/rooms", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

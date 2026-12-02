@@ -1,0 +1,38 @@
+{
+  "cardenas": [
+    { "name": "Chispa del Umbral", "score": "punta", "reach": 1.16 },
+    { "name": "Canal de Jade", "score": "suelo pausa rayo" },
+    { "name": "Dínamo Esmeralda", "score": "gancho arco", "reach": 0.89, "launch": [-18, 2] },
+    { "name": "Depósito de Aurora", "score": "orbe pausa barrido", "reach": 1.18, "height": 3 }
+  ],
+  "batlle": [
+    { "name": "Rúbrica de Cobre", "score": "toque reverso", "reach": 1.02 },
+    { "name": "Martillo de Plenario", "score": "punta pausa martillo", "reach": 1.2, "advance": 0.68 },
+    { "name": "Voto de la Torre", "score": "alto gancho pausa alto", "reach": 1.13, "launch": [-15, 0] },
+    { "name": "Contrafirma del Atril", "score": "reverso pausa bajo martillo", "reach": 1.11, "height": 4 }
+  ],
+  "mandela": [
+    { "name": "Puños de Bronce", "score": "toque toque alto", "reach": 0.87 },
+    { "name": "Paso del Horizonte", "score": "carga cruce retorno", "reach": 0.88, "advance": 1.19 },
+    { "name": "Ascenso de Granito", "score": "gancho alto martillo", "reach": 0.84, "launch": [-19, 1] },
+    { "name": "Raíz Invicta", "score": "bajo martillo barrido", "reach": 0.92, "height": 1 }
+  ],
+  "nkrumah": [
+    { "name": "Punta del Alba Solar", "score": "punta toque", "reach": 1.23, "height": -3 },
+    { "name": "Meridiano Radiante", "score": "rayo rayo pausa arco" },
+    { "name": "Cenit de Ámbar", "score": "alto arco arco", "height": -7, "launch": [-17, 5] },
+    { "name": "Sol de Órbita Baja", "score": "orbe suelo pausa orbe" }
+  ],
+  "petro": [
+    { "name": "Salpique de Estuario", "score": "toque bajo", "reach": 0.94 },
+    { "name": "Deriva de Turquesa", "score": "cruce pausa retorno carga", "reach": 0.88, "advance": 1.24 },
+    { "name": "Corriente del Vértice", "score": "cruce gancho", "advance": 1.2, "launch": [-16, 8] },
+    { "name": "Remanso de Loto", "score": "retorno orbe bajo", "height": 3 }
+  ],
+  "santos": [
+    { "name": "Sello de Facetas", "score": "toque punta", "reach": 1.11 },
+    { "name": "Quiebre de Vitrina", "score": "reverso punta orbe", "reach": 1.17 },
+    { "name": "Prisma de Escalada", "score": "alto arco gancho pausa", "reach": 1.09, "launch": [-20, 4] },
+    { "name": "Bisagra de Cristal", "score": "bajo pausa retorno barrido", "reach": 1.12, "height": 2 }
+  ]
+}

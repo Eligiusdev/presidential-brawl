@@ -232,8 +232,8 @@ class FighterSim implements RenderFighterState {
   kosDelivered = 0;
   perfectDodges = 0;
 
-  constructor(pi: number, d: PresidentData, isAI: boolean, matchCfg: GameConfig['match'], competitive = true) {
-    this.moves = movesFor(d, false, false, competitive) ?? betaMovesFor(d.id);
+  constructor(pi: number, d: PresidentData, isAI: boolean, matchCfg: GameConfig['match'], competitive = true, authoredMoves = true) {
+    this.moves = movesFor(d, false, false, competitive, authoredMoves) ?? betaMovesFor(d.id);
     this.balance = competitive ? combatBalance(d.id) : undefined;
     this.pi = pi;
     this.d = d;
@@ -823,8 +823,8 @@ export class GameEngine {
 
     const f1Data = this.roster.find((p) => p.id === replay.p1Id) || this.roster[0];
     const f2Data = this.roster.find((p) => p.id === replay.p2Id) || this.roster[1] || this.roster[0];
-    const f1 = new FighterSim(0, f1Data, false, replay.matchConfig, replay.version >= 7);
-    const f2 = new FighterSim(1, f2Data, replay.vsAI, replay.matchConfig, replay.version >= 7);
+    const f1 = new FighterSim(0, f1Data, false, replay.matchConfig, replay.version >= 7, replay.version >= 11);
+    const f2 = new FighterSim(1, f2Data, replay.vsAI, replay.matchConfig, replay.version >= 7, replay.version >= 11);
     if (replay.campaignRound != null) {
       const boss = replay.campaignRound === 6;
       f2.dif = boss ? 3 : replay.campaignRound >= 3 ? 2 : 1;
@@ -3414,7 +3414,7 @@ export class GameEngine {
         };
         if (this.currentMatchMeta) {
           const replay: MatchReplayData = {
-            version: 10,
+            version: 11,
             recordedAt: new Date().toISOString(),
             seed: this.currentMatchMeta.seed,
             mode: this.mode,

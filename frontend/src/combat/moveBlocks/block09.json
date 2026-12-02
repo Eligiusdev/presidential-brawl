@@ -1,0 +1,38 @@
+{
+  "masaryk": [
+    {"name":"Aguja del Orloj","score":"punta pausa alto","reach":1.14,"advance":0.76},
+    {"name":"Meridiano de Praga","score":"arco pausa rayo","advance":0.7},
+    {"name":"Campanas de Hradčany","score":"alto arco alto","reach":1.16,"height":-8,"launch":[-21,1]},
+    {"name":"Contrapeso de medianoche","score":"retorno pausa barrido","reach":1.19,"advance":0.7}
+  ],
+  "havel": [
+    {"name":"Parlamento en penumbra","score":"reverso punta","reach":0.96},
+    {"name":"Primer acto sin telón","score":"cruce pausa retorno","advance":1.2},
+    {"name":"Tramoya sin cuerdas","score":"reverso gancho","reach":0.83,"height":-5,"launch":[-17,-4]},
+    {"name":"Mutis de terciopelo","score":"retorno reverso bajo","reach":1.17,"advance":0.73}
+  ],
+  "walesa": [
+    {"name":"Remache de Gdańsk","score":"toque gancho","reach":0.83,"advance":0.84},
+    {"name":"Huelga del yunque","score":"martillo pausa martillo","reach":1.23,"advance":0.65},
+    {"name":"Polea del Báltico","score":"gancho pausa martillo alto","reach":1.09,"height":-10,"launch":[-23,0]},
+    {"name":"Marea del astillero","score":"bajo suelo barrido","reach":1.07,"height":4}
+  ],
+  "kekkonen": [
+    {"name":"Doble impulso de Laponia","score":"carga toque","reach":0.8,"advance":1.25},
+    {"name":"Eslalon de los abedules","score":"carga cruce alto","reach":0.84,"advance":1.25},
+    {"name":"Trampolín de la escarcha","score":"carga alto arco gancho","advance":1.18,"height":-5,"launch":[-15,9]},
+    {"name":"Huella sobre el hielo","score":"cruce barrido bajo","reach":1.18,"advance":1.2,"height":5}
+  ],
+  "biden": [
+    {"name":"Guiño de Scranton","score":"toque pausa punta","reach":1.04,"advance":0.82},
+    {"name":"Reflejos de aviador","score":"arco orbe rayo","advance":0.7},
+    {"name":"Escalón del reflector","score":"arco alto retorno","reach":0.96,"height":-7,"launch":[-13,-2]},
+    {"name":"Raíl de Delaware","score":"suelo pausa carga punta","reach":1.08,"advance":1.16,"height":3}
+  ],
+  "obama": [
+    {"name":"Pausa de Chicago","score":"toque alto toque","reach":0.99},
+    {"name":"Credo sincopado","score":"rayo toque rayo pausa","reach":0.87,"advance":0.85},
+    {"name":"Coro del mediodía","score":"gancho arco rayo","reach":0.87,"launch":[-19,5]},
+    {"name":"Réplica en contrapunto","score":"suelo reverso rayo","reach":1.12,"advance":0.7}
+  ]
+}

@@ -1,12 +1,12 @@
 # Presidential Brawl · Apex Edition
 
-Apex Edition tiene 71 luchadores con 284 comandos y 71 definitivas, campaña, entrenamiento, editor y repeticiones. El modo en línea permite partidas 1 contra 1 mediante salas privadas con enlace de invitación.
+Apex Edition tiene 73 luchadores con 292 comandos y 73 definitivas, campaña, entrenamiento, editor y repeticiones. El modo en línea permite partidas 1 contra 1 mediante salas privadas con enlace de invitación.
 
 ## Plantel arcade
 
-Los 71 luchadores oficiales tienen atlas y retratos propios. La cuadrícula muestra miniaturas a color y la vista ampliada anima la guardia. En selección, **Míticos** reúne figuras legendarias e históricas, y **Presidentes actuales** y **Expresidentes** ordenan por inicio del mandato correspondiente. El filtro **Nuevos** reúne las incorporaciones recientes. Puedes buscar por nombre o país y alternar entre carrusel y cuadrícula tanto en el selector local como en las salas en línea. [Guía del plantel y comprobaciones](docs/PLANTEL.md)
+Los 73 luchadores oficiales tienen atlas y retratos propios. La cuadrícula muestra miniaturas a color y la vista ampliada anima la guardia. En selección, **Míticos** reúne figuras legendarias e históricas, y **Presidentes actuales** y **Expresidentes** ordenan por inicio del mandato correspondiente. El filtro **Nuevos** reúne las incorporaciones recientes. Puedes buscar por nombre o país y alternar entre carrusel y cuadrícula tanto en el selector local como en las salas en línea. [Guía del plantel y comprobaciones](docs/PLANTEL.md)
 
-Cada luchador tiene una [ficha de movimientos](docs/MOVIMIENTOS.md) con sus cuatro comandos, el efecto de su definitiva y cómo evitarla. También puedes consultarlos desde el selector y el menú de pausa. El [balance competitivo](docs/BALANCE.md) se aplica desde la versión 7 de las repeticiones.
+Consulta los [cuatro movimientos regulares de cada luchador](docs/MOVIMIENTOS-REGULARES.md), organizados por bloque. La [guía anterior](docs/MOVIMIENTOS.md) conserva las fichas de referencia y sus definitivas en esa revisión. También puedes consultarlos desde el selector y el menú de pausa. El [balance competitivo](docs/BALANCE.md) se aplica desde la versión 7 de las repeticiones.
 
 ## Piloto de Aquiles
 
@@ -87,7 +87,7 @@ npm run lint
 npm run build
 ```
 
-Las pruebas de combate recorren los 284 comandos y verifican activación, contacto y renderizado de las 71 definitivas. Las pruebas de salas comprueban tokens, exclusividad del mando, transmisión SSE, liberación por desconexión, validación de entradas y cierre. La prueba automática del backend usa clientes HTTP; sigue pendiente probar físicamente PC y móvil juntos.
+Las pruebas de combate recorren los 292 comandos y verifican activación, contacto y renderizado de las 73 definitivas. Las pruebas de salas comprueban tokens, exclusividad del mando, transmisión SSE, liberación por desconexión, validación de entradas y cierre. La prueba automática del backend usa clientes HTTP; sigue pendiente probar físicamente PC y móvil juntos.
 
 ## Referencias consultadas
 

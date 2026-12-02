@@ -417,7 +417,8 @@ func (m *Match) attackActions(f *Fighter, in Input, just InputEdge, dir int) {
 
 func (m *Match) startAttack(f *Fighter, source *MoveData, mk string, heavy bool, dir int, up bool) {
 	spec := *source
-	if up {
+	// Only a generic recovery without an authored launch needs a fallback.
+	if up && source.Launch == nil {
 		if f.IsFloatZoner() {
 			spec = MoveData{Name: mk, K: "h", Dur: 32, Heavy: true,
 				Ph: []PhaseData{{A: []int{2, 18}, HB: &BoxDef{-34, -110, 68, 98}, Dmg: 8.5 * f.Power(), BK: 5.8, KS: .18, Ang: -75, Fx: "gold"}}}
@@ -432,7 +433,7 @@ func (m *Match) startAttack(f *Fighter, source *MoveData, mk string, heavy bool,
 		f.SquashX, f.SquashY = .78, 1.28
 	}
 	sp := spec.Sp
-	if spec.Balanced && spec.K == "h" && spec.MoveKind != "" && f.ProjectileCD > 0 { sp = nil }
+	if spec.Balanced && heavy && mk == "sig" && !m.CurInput(f).Down && f.ProjectileCD > 0 { sp = nil }
 	spec.Sp = sp
 	spec.MoveKind = mk
 	spec.Heavy = spec.Heavy || heavy
@@ -440,7 +441,7 @@ func (m *Match) startAttack(f *Fighter, source *MoveData, mk string, heavy bool,
 	if heavy { spec.K = "h" }
 	spec.Individual = source.Individual
 	spec.DownSpecial = heavy && m.CurInput(f).Down
-	if source.Effect == "hover" { spec.Dur = 120 }
+	if source.Effect == "hover" && !source.Balanced { spec.Dur = 120 }
 	if spec.Dur <= 0 { spec.Dur = 20 }
 	f.MoveKind = mk
 	f.Atk = &ActiveAtk{Spec: &spec, Hits: map[string]bool{}, Baseline: spec.Dur}
@@ -501,16 +502,16 @@ func (m *Match) advanceAttack(f *Fighter) {
 		if p.Fx == "sword" && m.Tick%2 == 0 { m.burst(f.CX()+float64(f.Face)*40, f.Y+30, "#e2e8f0", 2, 2, 10, "spark") }
 		key := fmt.Sprintf("%d:%d", idx, 0)
 		if p.Every > 0 { key = fmt.Sprintf("%d:%d", idx, int(math.Floor(float64(t-p.A[0])/float64(p.Every)))) }
+		dir := f.Face
+		if p.Rear || sp.MoveKind == "bair" { dir = -dir }
 		m.Strikes = append(m.Strikes, Strike{X: rect.X, Y: rect.Y, W: rect.W, H: rect.H,
 			Color: f.D.Palette.Base, Highlight: f.D.Palette.Highlight,
-			Direction: f.Face, Weapon: f.D.WeaponType})
+			Direction: dir, Weapon: f.D.WeaponType})
 		for _, o := range m.Fighters {
 			if o == f || o.Dead > 0 || o.Stocks <= 0 { continue }
 			k := key
 			if m.Capacity > 2 { k = fmt.Sprintf("%s:%d", key, o.Slot) }
 			if a.Hits[k] || !overlaps(rect, o.Rect()) { continue }
-			dir := f.Face
-			if sp.MoveKind == "bair" { dir = -f.Face }
 			boost := 1.0
 			if f.Wpn > 0 && f.WeaponKind == "case" && sp.K == "l" { boost = 1.35 }
 			ds := damageSpec{Dmg: (p.Dmg) * boost, BK: p.BK, KS: p.KS, Ang: p.Ang,

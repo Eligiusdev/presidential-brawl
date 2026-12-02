@@ -1,0 +1,38 @@
+{
+  "vargas": [
+    {"name":"Remache incandescente","score":"martillo","reach":1.10},
+    {"name":"Caldera de tres válvulas","score":"suelo pausa suelo martillo","reach":1.12,"advance":0.72},
+    {"name":"Grúa de la forja","score":"martillo gancho","reach":1.16,"height":-5,"launch":[-13,2]},
+    {"name":"Escoria de contramarcha","score":"bajo retorno suelo","reach":1.11,"advance":0.70}
+  ],
+  "kubitschek": [
+    {"name":"Compás de concreto","score":"alto punta","reach":0.96,"advance":0.79},
+    {"name":"Cúpula en dos plantas","score":"arco pausa alto orbe","reach":1.14,"height":-6},
+    {"name":"Ascensor de la explanada","score":"gancho arco pausa alto","reach":1.13,"height":-9,"launch":[-21,0]},
+    {"name":"Rasante de la supercuadra","score":"suelo barrido suelo","reach":1.05,"advance":0.68}
+  ],
+  "mujica": [
+    {"name":"Aldaba del huerto","score":"toque bajo","reach":0.83},
+    {"name":"Surco de vuelta al rancho","score":"bajo carga reverso","reach":0.90,"advance":1.03},
+    {"name":"Brinco del alambrado","score":"carga bajo arco","height":4,"launch":[-16,8]},
+    {"name":"Semilla bajo la baldosa","score":"suelo pausa bajo retorno","reach":0.85,"advance":0.72}
+  ],
+  "lula": [
+    {"name":"Guante de torno","score":"toque martillo","reach":0.91},
+    {"name":"Prensa de doble mordaza","score":"cruce retorno martillo","reach":1.02,"advance":0.82},
+    {"name":"Elevador de cadena","score":"gancho gancho","reach":0.92,"height":-4,"launch":[-19,1]},
+    {"name":"Contrapeso del taller","score":"reverso bajo martillo","reach":1.08,"advance":0.75}
+  ],
+  "milei": [
+    {"name":"Tajo a destiempo","score":"reverso toque","reach":0.89},
+    {"name":"Arrebato en diagonal","score":"cruce alto cruce","reach":0.81,"advance":1.21},
+    {"name":"Rebote de la cornisa","score":"cruce reverso gancho","reach":0.83,"height":-8,"launch":[-16,-3]},
+    {"name":"Recorte de ida y vuelta","score":"bajo cruce retorno","reach":0.86,"advance":1.20}
+  ],
+  "kast": [
+    {"name":"Golpe de antebrazo","score":"alto","reach":1.04},
+    {"name":"Portón de cuña estrecha","score":"punta pausa sarissa martillo","reach":1.06,"advance":0.74},
+    {"name":"Travesaño de los cerros","score":"alto sarissa","reach":1.17,"height":-1,"launch":[-12,5]},
+    {"name":"Piquete a contramano","score":"reverso retorno pausa barrido","reach":1.15,"advance":0.65}
+  ]
+}

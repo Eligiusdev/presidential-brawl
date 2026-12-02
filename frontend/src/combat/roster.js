@@ -1,6 +1,7 @@
 import { balanceMove } from '../engine/movesets';
 import { Fighter, move } from './Fighter.js';
 import { MOVE_NAMES } from './moveNames';
+import { regularMoveBooks } from './moveBlocks';
 
 // Las frases se leen de izquierda a derecha. La pausa crea una trampa de tiempo,
 // reverso cubre la espalda, suelo recorre el piso y arco describe una parábola.
@@ -220,7 +221,34 @@ function withNames(book, names, data, balanced) {
   return new Fighter(Object.fromEntries(Object.entries(named).map(([slot, move]) => [slot, balanceMove(move, data, slot)])));
 }
 
-export function movesFor(data, legacySignatures = false, legacyNames = legacySignatures, balanced = !legacyNames) {
+function authoredMove(desc, data, slot) {
+  const original = featured[data.id]?.[slot];
+  const options = original?.effect ? { effect: original.effect } : {};
+  if (slot === 'up') {
+    const [vy, vx] = desc.launch ?? [-data.stats.jumpForce - 3, 1];
+    options.launch = original?.effect === 'hover' ? original.launch : { vy, vx };
+  }
+  const m = move(desc.name, desc.score, options);
+  const reach = desc.reach ?? 1;
+  for (const phase of m.ph) {
+    const raw = phase.hb.w;
+    phase.hb.w *= reach;
+    if (phase.rear) phase.hb.fx -= phase.hb.w - raw;
+    phase.hb.y += desc.height ?? 0;
+    phase.mv *= desc.advance ?? 1;
+  }
+  return m;
+}
+
+export function movesFor(data, legacySignatures = false, legacyNames = legacySignatures, balanced = !legacyNames, useAuthored = !legacyNames && !legacySignatures) {
+  const authored = useAuthored && regularMoveBooks[data.id];
+  if (authored) {
+    const slots = ['jab', 'neutral', 'up', 'down'];
+    return new Fighter(Object.fromEntries(slots.map((slot, index) => {
+      const m = authoredMove(authored[index], data, slot);
+      return [slot, balanced ? balanceMove(m, data, slot) : m];
+    })));
+  }
   const names = legacyNames ? undefined : MOVE_NAMES[data.id];
   if (featured[data.id]) return withNames(featured[data.id], names, data, balanced);
   const phrases = repertoire[data.id];

@@ -1,0 +1,38 @@
+{
+  "washington": [
+    {"name":"Compás del Delaware","score":"toque punta pausa","reach":1.04,"advance":0.78},
+    {"name":"Horizonte del Potomac","score":"rayo punta pausa rayo","advance":0.65},
+    {"name":"Estrella de Valley Forge","score":"alto arco","height":-8,"launch":[-15,3]},
+    {"name":"Escarcha en el Vado","score":"suelo pausa bajo","reach":0.93,"height":4}
+  ],
+  "artigas": [
+    {"name":"Revés Federal","score":"reverso pausa toque","reach":0.93,"advance":0.83},
+    {"name":"Ronda de los Pueblos","score":"orbe punta pausa orbe","reach":1.03},
+    {"name":"Corriente del Uruguay","score":"alto gancho arco","height":-5,"launch":[-20,5]},
+    {"name":"Paso de los Libres","score":"barrido suelo retorno","reach":1.11,"advance":0.76,"height":3}
+  ],
+  "cesar": [
+    {"name":"Sello del Foro","score":"toque toque","reach":0.82,"advance":0.69},
+    {"name":"Umbral del Rubicón","score":"cruce punta martillo","reach":0.88,"advance":1.21},
+    {"name":"Laurel en Alza","score":"punta gancho alto","height":-7,"launch":[-19,3]},
+    {"name":"Giro del Senado","score":"reverso martillo barrido","reach":1.04,"height":4,"advance":0.79}
+  ],
+  "alejandro": [
+    {"name":"Medida de Pela","score":"punta pausa","reach":1.23,"advance":0.72},
+    {"name":"Horizonte de Bronce","score":"sarissa punta pausa sarissa","reach":1.21,"advance":0.68},
+    {"name":"Órbita de Bucéfalo","score":"carga alto gancho","reach":0.93,"height":-4,"launch":[-16,8]},
+    {"name":"Puerta de las Dunas","score":"barrido sarissa","reach":1.14,"height":1,"advance":0.72}
+  ],
+  "musashi": [
+    {"name":"Pulso de Dos Cielos","score":"punta cruce","reach":0.87,"advance":1.12},
+    {"name":"Espejo Gemelo","score":"cruce retorno cruce","reach":0.9,"advance":1.25},
+    {"name":"Caligrafía del Viento","score":"alto cruce gancho alto","reach":0.9,"height":-7,"launch":[-21,4]},
+    {"name":"Sombra de la Segunda Luna","score":"bajo retorno bajo","reach":0.93,"height":5,"advance":0.92}
+  ],
+  "gengis": [
+    {"name":"Talón de la Estepa","score":"carga","reach":0.92,"advance":1.25},
+    {"name":"Media Luna de Polvo","score":"carga arco cruce","reach":0.95,"advance":1.22},
+    {"name":"Viento de Karakórum","score":"arco retorno gancho","height":-6,"launch":[-13,-4]},
+    {"name":"Tras la Duna","score":"cruce pausa suelo reverso","reach":1.11,"advance":1.18,"height":1}
+  ]
+}

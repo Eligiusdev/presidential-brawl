@@ -8,6 +8,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRESIDENTS_DATA } from '../frontend/src/data/presidents';
 import { movesFor } from '../frontend/src/combat/roster';
+import { REGULAR_MOVE_BOOK_VERSION } from '../frontend/src/combat/moveBlocks';
 import { ultimateFor, pacedUltimateDuration } from '../frontend/src/engine/presidentUltimates';
 import { COMBAT_LIMITS, ULTIMATE_BUDGETS, combatBalance, ultimateCategory } from '../frontend/src/data/combatBalance';
 import { STAGES_DATA, ARENA_SCALE } from '../frontend/src/data/stages';
@@ -80,6 +81,7 @@ const stages = STAGES_DATA.map(s => ({
 
 const payload = {
   version: 1,
+  moveBookVersion: REGULAR_MOVE_BOOK_VERSION,
   world: { W: 1440, H: 810, blast: { l: -180, r: 1620, t: -260, b: 990 } },
   limits: COMBAT_LIMITS,
   budgets: ULTIMATE_BUDGETS,

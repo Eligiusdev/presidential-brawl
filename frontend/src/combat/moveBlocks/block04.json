@@ -1,0 +1,38 @@
+{
+  "kalam": [
+    { "name": "Calibración de Titanio", "score": "punta", "reach": 1.1, "height": -5 },
+    { "name": "Bitácora de Cometas", "score": "arco pausa rayo rayo" },
+    { "name": "Despegue Boreal", "score": "gancho arco alto arco", "reach": 0.86, "launch": [-23, 2] },
+    { "name": "Sonda de Perímetro", "score": "suelo pausa bajo suelo", "reach": 1.06 }
+  ],
+  "uribe": [
+    { "name": "Tranco de Arcilla", "score": "bajo toque", "reach": 1.02, "height": 1 },
+    { "name": "Viraje de Ladera", "score": "punta retorno carga", "reach": 1.14, "advance": 1.1 },
+    { "name": "Arista del Robledal", "score": "alto gancho reverso", "reach": 1.1, "height": -5, "launch": [-18, 4] },
+    { "name": "Quiebre del Pedregal", "score": "barrido pausa bajo", "reach": 1.23, "height": 3 }
+  ],
+  "duque": [
+    { "name": "Nudillo Mandarina", "score": "toque martillo", "reach": 0.85 },
+    { "name": "Molde de Terracota", "score": "carga pausa martillo martillo", "reach": 0.89, "advance": 0.84 },
+    { "name": "Horno de Luciérnagas", "score": "alto toque martillo gancho", "reach": 0.83, "launch": [-14, 1] },
+    { "name": "Golpe de Yunque Ámbar", "score": "martillo pausa barrido suelo", "reach": 1.01, "height": 2 }
+  ],
+  "bukele": [
+    { "name": "Tic de Neón", "score": "toque cruce", "reach": 0.84, "advance": 1.23 },
+    { "name": "Parpadeo de Obsidiana", "score": "carga cruce cruce", "reach": 0.76, "advance": 1.25 },
+    { "name": "Baliza de Medianoche", "score": "cruce alto pausa gancho", "advance": 1.22, "launch": [-15, 9] },
+    { "name": "Contraluz de Basalto", "score": "retorno reverso pausa bajo", "reach": 0.97, "height": 2 }
+  ],
+  "sheinbaum": [
+    { "name": "Vector de Turmalina", "score": "punta alto", "reach": 1.04, "height": -4 },
+    { "name": "Órbita Quebrada", "score": "orbe cruce retorno", "reach": 0.95, "advance": 1.12 },
+    { "name": "Trayectoria de Nácar", "score": "arco gancho alto", "reach": 0.93, "launch": [-21, -3] },
+    { "name": "Anillo de Interferencia", "score": "reverso orbe pausa suelo", "height": 2 }
+  ],
+  "noboa": [
+    { "name": "Compás de Mangle", "score": "toque bajo toque", "reach": 0.99 },
+    { "name": "Rompeolas de Cuarzo", "score": "punta pausa carga reverso", "reach": 1.08, "advance": 1.07 },
+    { "name": "Resorte de Bajamar", "score": "gancho alto retorno", "reach": 1.04, "launch": [-19, 6] },
+    { "name": "Trampa de Arena Blanca", "score": "suelo barrido reverso", "reach": 1.09, "height": 4 }
+  ]
+}

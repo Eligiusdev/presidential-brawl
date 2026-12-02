@@ -10,6 +10,7 @@ import (
 var dataFS embed.FS
 
 type SimData struct {
+	MoveBookVersion int `json:"moveBookVersion"`
 	Version    int                          `json:"version"`
 	World      WorldData                    `json:"world"`
 	Limits     LimitsData                   `json:"limits"`
