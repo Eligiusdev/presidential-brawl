@@ -60,6 +60,12 @@ func TestRosterUltimateRollback(t *testing.T) {
 		{"masaryk", "spawnZone", "beam", "pull"},
 		{"walesa", "arenaEffect", "block", "late"},
 		{"kekkonen", "dashStrike", "slash", "late"},
+		{"aquiles", "dashStrike", "slash", "launch"},
+		{"juana", "arenaEffect", "beam", "launch"},
+		{"policarpa", "spawnZone", "slash", "pull"},
+		{"napoleon", "spawnEntity", "slash", ""},
+		{"antoinette", "spawnZone", "orb", "clear"},
+		{"bathory", "arenaEffect", "ring", "late"},
 	} {
 		t.Run(fixture.id, func(t *testing.T) {
 			m, err := NewOnlineMatch([]string{fixture.id, "robinson"}, 0, 53017)
@@ -216,5 +222,22 @@ func TestKekkonenDashDoesNotHitBeforeDescent(t *testing.T) {
 	m.advanceSpecialized(u, f, rival)
 	if !u.Specialized.Active {
 		t.Fatal("jump must become active during its descent")
+	}
+}
+
+func TestNapoleonEagleMovesIndependently(t *testing.T) {
+	m, err := NewOnlineMatch([]string{"napoleon", "robinson"}, 0, 53017)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, rival := m.Fighters[0], m.Fighters[1]
+	x, y := f.X, f.Y
+	m.fireUlt(&Telegraph{F: 0, O: 1})
+	u := m.UltEffects[0]
+	start := u.Specialized.Point
+	u.T = u.Dur * 3 / 4
+	m.advanceSpecialized(u, f, rival)
+	if f.X != x || f.Y != y || u.Specialized.Point.X <= start.X {
+		t.Fatal("eagle must travel forward independently of Napoleon")
 	}
 }
