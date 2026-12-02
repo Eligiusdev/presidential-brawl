@@ -66,6 +66,8 @@ test('keeps the manifest launcher available offline without changing install ide
   const manifest = JSON.parse(readFileSync(new URL('../public/manifest.json', import.meta.url), 'utf8'));
   const launchPath = new URL(manifest.start_url, scope).pathname.slice(new URL(scope).pathname.length);
   expect(new URL(manifest.id, scope).href).toBe(scope);
+  expect(manifest.display).toBe('fullscreen');
+  expect(manifest.orientation).toBe('landscape');
   const launcher = readFileSync(new URL('../public/launch.html', import.meta.url), 'utf8');
   const response = await navigate(async () => { throw new Error('offline'); }, new Response(launcher), launchPath);
   expect(await response.text()).toContain('href="./index.html"');

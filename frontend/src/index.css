@@ -1811,6 +1811,20 @@ html[data-mobile] .console-menu-item { min-height: 42px; padding: 4px 8px; gap: 
 html[data-mobile] .console-menu-icon { width: 30px; height: 30px; }
 html[data-mobile] .console-hints { display: none; }
 
+.game-fullscreen-control { display: none; }
+@media (orientation: landscape) {
+  html[data-mobile] .game-fullscreen-control { display: block; margin-top: 4px; }
+  .game-fullscreen-button {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+    padding: 5px 10px; border: 1px solid #ac8b49; border-radius: 8px;
+    background: #101a2de6; color: #ffe099; font-size: .8rem; font-weight: 700;
+    text-align: start;
+  }
+  .game-fullscreen-button svg { flex: none; }
+  .game-fullscreen-control [role="status"] { font-size: .74rem; color: #e0e9f6; margin-top: 3px; }
+}
+
+
 html[data-mobile] .ob-lobby { overflow: hidden !important; }
 html[data-mobile] .ob-topbar { flex-shrink: 0; gap: 5px; padding-bottom: 6px; }
 html[data-mobile] .ob-top-actions button { padding: 5px 7px; }

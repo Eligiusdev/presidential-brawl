@@ -1,9 +1,7 @@
 import { Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-type LockableOrientation = ScreenOrientation & {
-  lock?: (orientation: 'landscape') => Promise<void>;
-};
+import { enterGameFullscreen } from '../ui/gameFullscreen';
 
 export function LandscapePrompt() {
   const [dismissed, setDismissed] = useState(false);
@@ -19,19 +17,8 @@ export function LandscapePrompt() {
   }, []);
 
   const enterLandscape = async () => {
-    try {
-      const orientation = screen.orientation as LockableOrientation | undefined;
-      if (!orientation?.lock) {
-        setManual(true);
-        return;
-      }
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      }
-      await orientation.lock('landscape');
-    } catch {
-      setManual(true);
-    }
+    const result = await enterGameFullscreen();
+    setManual(!result.landscape);
   };
 
   if (!show || dismissed) return null;

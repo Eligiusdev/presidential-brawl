@@ -7,7 +7,7 @@ type InstallPrompt = Event & {
 
 export function useInstallMobileGame() {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
-  const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches ||
+  const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
     Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
   const [helpOpen, setHelpOpen] = useState(false);
 

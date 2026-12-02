@@ -1,3 +1,4 @@
+import { GameFullscreenButton } from './GameFullscreenButton';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Download, Eye, Settings, Swords } from 'lucide-react';
 import { stageArtUrl } from '../engine/stageAtmosphere';
@@ -85,6 +86,7 @@ export function TitleScreen({ onOpenCombat, onOpenGallery, onOpenConfig }: Title
           </svg>
           <h1 className="console-game-title">Presidential <span>Brawl</span></h1>
           <p className="console-tagline">Elige a tu luchador y disputa el combate en un palacio presidencial.</p>
+          <GameFullscreenButton />
         </div>
 
         <nav className="console-menu" role="menu" aria-label="Opciones">

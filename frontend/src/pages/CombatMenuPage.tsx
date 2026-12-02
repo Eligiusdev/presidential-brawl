@@ -1,3 +1,4 @@
+import { GameFullscreenButton } from '../components/GameFullscreenButton';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Crown, Crosshair, Globe, Swords, Dumbbell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -48,6 +49,7 @@ export function CombatMenuPage() {
           </button>
           <h1 className="console-game-title">Combate</h1>
           <p className="console-tagline">Elige cómo quieres entrar a la arena.</p>
+          <GameFullscreenButton />
         </div>
         <nav className="console-menu" role="menu" aria-label="Modos de combate">
           {items.map((item, idx) => {
