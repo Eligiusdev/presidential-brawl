@@ -21,7 +21,7 @@ const rosterArt = new Set([
   'aquiles',
   'juana', 'espartaco', 'musashi', 'policarpa', 'wallace', 'elcid', 'ricaurte', 'simo',
   'abelardo', 'petro', 'uribe', 'santos', 'duque', 'bukele', 'sheinbaum',
-  'gengis',
+  'gengis', 'xijinping', 'kimjongun',
   'maduro', 'putin', 'obama', 'napoleon', 'antoinette', 'bathory', 'xiomara', 'diazcanel', 'ortega',
   'milei', 'trump', 'macron', 'noboa', 'kast', 'biden',
 ]);
@@ -35,14 +35,7 @@ export function fighterArtPath(d: PresidentData) {
   return (import.meta.env?.BASE_URL ?? '/') + 'assets/fighters/' + dir + '/';
 }
 
-const selectionOnlyArt = new Set(['xijinping', 'kimjongun']);
-
-export function fighterSelectionPath(fighter: PresidentData) {
-  if (selectionOnlyArt.has(fighter.id)) {
-    return (import.meta.env?.BASE_URL ?? '/') + 'assets/fighters/' + fighter.id + '/';
-  }
-  return fighterArtPath(fighter);
-}
+export const fighterSelectionPath = fighterArtPath;
 
 export function fighterAsset(path: string, file: string) {
   return `${path}${file}?art=2`;

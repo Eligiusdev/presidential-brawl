@@ -3,12 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../engine"
 runner="$(go env GOROOT)/lib/wasm/go_js_wasm_exec"
-if ! native_log=$(go test -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity)$' -count=1 -v .); then
+if ! native_log=$(go test -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity)$' -count=1 -v .); then
   printf '%s\n' "$native_log" >&2
   exit 1
 fi
 printf '%s\n' "$native_log"
-if ! wasm_log=$(GOOS=js GOARCH=wasm go test -exec "$runner" -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity)$' -count=1 -v .); then
+if ! wasm_log=$(GOOS=js GOARCH=wasm go test -exec "$runner" -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity)$' -count=1 -v .); then
   printf '%s\n' "$wasm_log" >&2
   exit 1
 fi
@@ -38,3 +38,13 @@ if [[ -z "$native_tag_hash" || "$native_tag_hash" != "$wasm_tag_hash" ]]; then
   exit 1
 fi
 printf 'Tag parity verified: %s\n' "$native_tag_hash"
+
+for fighter in xijinping kimjongun; do
+  native_fighter_hash=$(sed -n "s/.*east-asia-hash-$fighter=//p" <<<"$native_log")
+  wasm_fighter_hash=$(sed -n "s/.*east-asia-hash-$fighter=//p" <<<"$wasm_log")
+  if [[ -z "$native_fighter_hash" || "$native_fighter_hash" != "$wasm_fighter_hash" ]]; then
+    printf 'Ultimate parity mismatch (%s): native=%s wasm=%s\n' "$fighter" "$native_fighter_hash" "$wasm_fighter_hash" >&2
+    exit 1
+  fi
+  printf 'Ultimate parity verified (%s): %s\n' "$fighter" "$native_fighter_hash"
+done

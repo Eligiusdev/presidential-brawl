@@ -29,6 +29,8 @@ const themes = [
   ['elcid', 'sun', '#ffcb59', '#ee535d'],
   ['bukele xiomara ortega', 'waves', '#7ed9ff', '#ffffff', '#4584e3'],
   ['diazcanel', 'waves', '#4fa7ef', '#ffffff', '#ee535d'],
+  ['xijinping', 'stars', '#e34f43', '#fce084', '#2dd4bf'],
+  ['kimjongun', 'stars', '#60a5fa', '#e0e7ff', '#e64b58'],
   ['gengis', 'wind', '#65ddda', '#f6c66b', '#b64f68'],
 ] as const;
 

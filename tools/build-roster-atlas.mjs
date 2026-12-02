@@ -1,11 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { PRESIDENTS_DATA } from '../src/data/presidents.ts';
-import { movesFor } from '../src/combat/roster.js';
+import { PRESIDENTS_DATA } from '../frontend/src/data/presidents.ts';
+import { movesFor } from '../frontend/src/combat/roster.js';
 
-const [sheetPath, ...ids] = process.argv.slice(2);
-if (!sheetPath || ids.length < 1 || ids.length > 3) throw Error('Uso: node --import tsx tools/build-roster-atlas.mjs hoja.png id1 [id2 id3]');
+const [sheetPath, ...args] = process.argv.slice(2);
+const victoryRow = args.includes('--victory-row');
+const ids = args.filter(arg => arg !== '--victory-row');
+if (!sheetPath || ids.length < 1 || ids.length > (victoryRow ? 2 : 3)) {
+  throw Error('Uso: node --import tsx tools/build-roster-atlas.mjs hoja.png id1 [id2 id3] [--victory-row]');
+}
 const sheet = await loadImage(sheetPath);
 const source = createCanvas(sheet.width, sheet.height);
 const sourceCtx = source.getContext('2d');
@@ -67,6 +71,8 @@ for (const [row, id] of ids.entries()) {
   if (!fighter) throw Error(`Luchador desconocido: ${id}`);
   const { jab, neutral, up, down } = movesFor(fighter, false, false, false).book;
   const cells = cellsByIndex.slice(row * 3, row * 3 + 3);
+  if (victoryRow) cells.push(cellsByIndex[6 + row]);
+  if (victoryRow && row === 1) cells.push(cellsByIndex[8]);
   const baseScale = Math.min(150 / cells[0].h, 183 / Math.max(...cells.map(c => c.w)));
   const artwork = {
     guard: [0, 1, 1, 0],
@@ -74,13 +80,13 @@ for (const [row, id] of ids.entries()) {
     stride: [1, 1, 1, 0],
     pass: [1, 0.94, 1.025, 0.06],
     strike: [2, 1, 1, 0],
-    crouch: [1, 1.04, 0.81, 0.06],
+    crouch: [cells[4] ? 4 : 1, 1.04, cells[4] ? 1 : 0.81, 0.06],
     rise: [1, 0.96, 1.02, -0.15],
     fall: [1, 0.98, 0.92, 0.13],
     hurt: [0, 0.96, 0.9, -0.24],
     kneel: [1, 0.96, 0.63, 0.13],
     prone: [0, 1, 1, -Math.PI / 2],
-    victory: [0, 1.01, 1.04, -0.06],
+    victory: [victoryRow ? 3 : 0, 1.01, victoryRow ? 1 : 1.04, victoryRow ? 0 : -0.06],
     thrust: [2, 1.06, 0.98, 0.04],
     uppercut: [2, 0.92, 1.02, -0.32],
     sweep: [2, 1.02, 0.70, 0.09],
@@ -144,7 +150,7 @@ for (const [row, id] of ids.entries()) {
     crouch: clip(false, ['crouch', 1]),
     hurt: clip(false, ['hurt', 5], ['guard', 6]),
     defeat: clip(false, ['hurt', 5], ['kneel', 7], ['prone', 20]),
-    victory: clip(true, ['victory', 24], ['breath', 15]),
+    victory: victoryRow ? clip(false, ['victory', 1]) : clip(true, ['victory', 24], ['breath', 15]),
     ultimate: clip(false, ['crouch', 8], ['rise', 8], ['strike', 12], ['guard', 8]),
     aim: clip(true, ['cast', 24], ['arcCast', 5]),
     fire: clip(false, ['backstrike', 2], ['cast', 3]),
@@ -178,14 +184,17 @@ for (const [row, id] of ids.entries()) {
   bg.fillStyle = glow;
   bg.fillRect(0, 0, 640, 256);
 
-  const dest = resolve('public/assets/fighters', id);
+  const dest = resolve(import.meta.dirname, '../frontend/public/assets/fighters', id);
+  const image = victoryRow ? 'atlas-anime.webp' : 'atlas.webp';
   await mkdir(dest, { recursive: true });
   await Promise.all([
-    writeFile(resolve(dest, 'atlas.webp'), atlas.toBuffer('image/webp', 88)),
-    writeFile(resolve(dest, 'atlas.json'), JSON.stringify({ equipmentOverlay: true, image: 'atlas.webp', portrait: 'portrait.png', poses, animations }) + '\n'),
-    writeFile(resolve(dest, 'thumb.webp'), thumb.toBuffer('image/webp', 92)),
+    writeFile(resolve(dest, image), atlas.toBuffer('image/webp', 88)),
+    writeFile(resolve(dest, 'atlas.json'), JSON.stringify({ equipmentOverlay: true, image, portrait: 'portrait.png', poses, animations }) + '\n'),
     writeFile(resolve(dest, 'portrait.png'), portrait.toBuffer('image/png')),
-    writeFile(resolve(dest, 'selection.webp'), selection.toBuffer('image/webp', 86)),
+    ...victoryRow ? [] : [
+      writeFile(resolve(dest, 'thumb.webp'), thumb.toBuffer('image/webp', 92)),
+      writeFile(resolve(dest, 'selection.webp'), selection.toBuffer('image/webp', 86)),
+    ],
   ]);
   console.log(`${id}: ${Object.keys(poses).length} poses`);
 }
