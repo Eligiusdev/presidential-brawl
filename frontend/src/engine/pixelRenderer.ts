@@ -3626,7 +3626,7 @@ export class PixelRenderer extends LegacyFighterGeometry {
       ctx.restore();
     } else if (u.kind === 'libertador' && u.m) {
       for (const m of u.m) {
-        const col = ['#fcd116', '#38bdf8', '#ce1126'][m.k % 3];
+        const col = m.k % 2 === 0 ? u.f.d.palette.accent.base : u.f.d.palette.accent.highlight;
         ctx.strokeStyle = col;
         ctx.lineWidth = sw(14);
         ctx.beginPath();

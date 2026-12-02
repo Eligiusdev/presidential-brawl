@@ -240,7 +240,7 @@ export function paintUltimateSprite(ctx: CanvasRenderingContext2D, u: RenderUltE
   }
 
   const train = locomotives.has(spec.id);
-  const cavalry = profile.travel === 'cavalry';
+  const cavalry = spec.id === 'ult_bolivar' && profile.travel === 'cavalry';
   const horse = cavalry && !animated ? getSprite('ult_uribe') : undefined;
   const slash = spec.primitive === 'dashStrike';
   const heavy = spec.primitive === 'spawnEntity';

@@ -3,12 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../engine"
 runner="$(go env GOROOT)/lib/wasm/go_js_wasm_exec"
-if ! native_log=$(go test -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity)$' -count=1 -v .); then
+if ! native_log=$(go test -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity|SwordsmenUltimateRollback)$' -count=1 -v .); then
   printf '%s\n' "$native_log" >&2
   exit 1
 fi
 printf '%s\n' "$native_log"
-if ! wasm_log=$(GOOS=js GOARCH=wasm go test -exec "$runner" -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity)$' -count=1 -v .); then
+if ! wasm_log=$(GOOS=js GOARCH=wasm go test -exec "$runner" -run '^Test(RollbackParityFixture|TechniqueCheckpointParity|TagCoreParity|EastAsiaFighterParity|SwordsmenUltimateRollback)$' -count=1 -v .); then
   printf '%s\n' "$wasm_log" >&2
   exit 1
 fi
@@ -48,3 +48,11 @@ for fighter in xijinping kimjongun; do
   fi
   printf 'Ultimate parity verified (%s): %s\n' "$fighter" "$native_fighter_hash"
 done
+
+native_swordsmen=$(sed -n 's/.*swordsmen-hash-//p' <<<"$native_log")
+wasm_swordsmen=$(sed -n 's/.*swordsmen-hash-//p' <<<"$wasm_log")
+if [[ $(wc -l <<<"$native_swordsmen") -ne 6 || "$native_swordsmen" != "$wasm_swordsmen" ]]; then
+  printf 'Swordsmen ultimate parity mismatch\n' >&2
+  exit 1
+fi
+printf 'Swordsmen ultimate parity verified for six fighters\n'

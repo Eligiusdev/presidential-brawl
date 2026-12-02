@@ -43,16 +43,16 @@ define('teddy','target','beam',[[0,.28],[0,.02],[0,-.45]],'Un géiser asciende d
 
 define('abelardo','target','slash',[[-.4,0],[.43,0],[-.33,-.14],[.27,.13],[0,0]],'Tres cruces de tigre encierran al rival antes del golpe de mazo.');
 define('alejandro','target','slash',[[.41,0],[-.34,0],[0,0]],'Un corte pasa al otro flanco y remata hacia el centro.','pull');
-define('sucre','target','slash',[[-.55,.15],[.02,-.61],[.56,.15],[0,0]],'Tres cargas dibujan una pinza triangular.');
+define('sucre','target','ring',[[-.62,.18],[0,-.58],[.62,.18],[0,0]],'Marca una pinza triangular. Los primeros impactos atraen hacia el centro para preparar el remate.','pull');
 define('aquiles','caster','slash',[[0,0],[.21,-.1],[.5,.05],[1.05,0]],'El aura aumenta la velocidad y la embestida termina con una lanza solar.','speed');
-define('ohiggins','caster','slash',[[0,0],[.64,0],[.77,-.71],[.96,.16]],'La carga acorazada acaba en un corte vertical.','guard');
+define('ohiggins','caster','beam',[[.12,.10],[.47,.10],[.56,-.49],[.59,-.96]],'Avanza y convierte el final de la carga en un lanzador vertical.');
 define('milei','target','slash',[[-.57,0],[.33,-.44],[-.39,-.56],[.4,-.34],[-.23,-.26],[0,0]],'Una entrada veloz enlaza cortes a distintas alturas.');
 define('artigas','target','slash',[[.5,.2],[-.4,-.15],[.35,.11],[-.21,-.18],[0,0]],'Las boleadoras atraen y abren tres cruces en zigzag.','pull');
 define('musashi','target','slash',[[0,-.64],[.6,-.1],[.36,.49],[-.36,.49],[-.6,-.1],[0,-.64],[0,0]],'Cinco cortes rodean al rival y el sexto cierra el centro.');
-define('elcid','target','slash',[[-.52,-.44],[.47,.3],[-.44,.32],[.47,-.38],[0,0]],'Dos cortes montados cruzan la marca y dejan un último tajo.');
+define('elcid','caster','ground',[[.08,.18],[.46,.18],[.82,.18],[1.14,.18]],'Una llamarada baja avanza sin arrastrar al luchador. Salta para esquivarla.');
 define('bolivar','target','slash',[[0,-.81],[.55,.38],[-.71,-.19],[.71,-.19],[-.55,.38],[0,-.81],[0,0]],'Cinco tajos aéreos trazan una estrella tricolor y el último cae al centro.');
 define('kekkonen','caster','slash',[[0,.08],[.39,-.59],[.77,-.93],[1,.05]],'Un salto de rampa cruza en diagonal y rompe el hielo al aterrizar.');
-define('wallace','caster','slash',[[0,0],[.52,-.4],[1,.19]],'El mandoble baja en diagonal y abre un surco eléctrico.');
+define('wallace','caster','ground',[[.08,.17],[.32,.17],[.64,.17],[.94,.17]],'Un surco eléctrico recorre el suelo y prolonga el aturdimiento al conectar.','slow');
 
 define('lincoln','caster','ground',[[.19,.19],[.6,.14],[.78,-.12]],'Una fisura atrae antes de expulsar hacia arriba.','pull');
 define('ricaurte','caster','ring',[[0,0]],'Una mecha visible arde durante 0.65 s. Tras la explosión radial hay 0.40 s de recuperación vulnerable.','guard');
@@ -86,7 +86,7 @@ define('nyerere','caster','ring',[[-.34,0],[0,0],[.34,0]],'Tres anillos cubren a
 define('havel','caster','block',[[-.7,-.16],[.7,-.16],[-.27,0],[.27,0],[0,0]],'Las llaves frenan al atacante y los telones se cierran.','slow','guard');
 
 define('kennedy','center','ring',[[0,-.92],[0,-.33],[0,.03]],'La gravedad baja durante tres segundos y un módulo desciende en el centro.','gravity');
-define('sanmartin','caster','slash',[[.12,-.74],[.39,-.36],[.7,-.09],[1.15,.16]],'Una ventisca diagonal termina con un sablazo.');
+define('sanmartin','caster','slash',[[.12,-.74],[.39,-.36],[.70,-.09],[1.15,.16]],'Una ventisca diagonal borra proyectiles al contacto y abre paso al avance.','clear');
 define('robinson','caster','beam',[[.15,.22],[.52,-.07],[.84,-.32],[1.2,-.53]],'Un tornado cruza en diagonal y arrastra al rival.','pull');
 define('mandela','center','ring',[[-.89,.03],[-.35,-.37],[.35,-.37],[.89,.03]],'Un arco barre el centro. Si conecta, recupera ocho puntos de daño una vez por stock.','heal');
 define('allende','center','ground',[[0,0],[.62,.1],[-.62,.1],[1.16,.13],[-1.16,.13]],'Dos oleadas salen del centro hacia extremos opuestos.');
