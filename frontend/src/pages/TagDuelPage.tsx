@@ -9,6 +9,10 @@ import { TagDpadSettings } from '../components/TagDpadSettings';
 import type { TagTouchAction } from '../input/tagTouchGestures';
 import { AI_STYLES, normalizeAIStyle } from '../config/aiStyles';
 import { createTagGamepads, tagKeyboardBindings, tagPadBindings, type TagAction as Action } from '../input/tagGamepad';
+import { createTagDiagnostics } from '../engine/tagDiagnostics';
+import { performanceDetailsEnabled } from '../engine/performanceMetrics';
+import { AdaptiveRenderQuality } from '../engine/renderPerformance';
+import { TAG_HUD_STRIDE, TAG_HUD_MEMBER_STRIDE, TagHUDField, TagHUDMemberField } from '../render/wasmBridge';
 import { readTagReserves, type TagReserve } from '../render/tagReserves';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { FighterSelectionCard } from '../components/FighterSelectionCard';
@@ -71,11 +75,17 @@ export function TagDuelPage() {
   const winnerFighter = PRESIDENTS_DATA.find(item => item.id === winnerId);
   const arena = useRef<HTMLDivElement>(null);
   const touch = useRef(new Set<Action>());
-  const tagTouch = useRef<[ { action: TagTouchAction; blockedUntil?: number }[], { action: TagTouchAction; blockedUntil?: number }[] ]>([[], []]);
+  type Gesture = { action: TagTouchAction; traceId?: number; blockedUntil?: number };
+  const tagTouch = useRef<[Gesture[], Gesture[]]>([[], []]);
+  const diagnostics = useRef<ReturnType<typeof createTagDiagnostics> | null>(null);
   const [reserves, setReserves] = useState<TagReserve[]>([]);
   const queueTagAction = (seat: number, action: TagTouchAction) => {
     const queue = tagTouch.current[seat];
-    if (!pause.current && !document.hidden && queue.length < 2) queue.push({ action });
+    const traceId = diagnostics.current?.next();
+    if (traceId !== undefined) diagnostics.current?.mark({ kind: 'input', id: traceId, seat, action });
+    if (!pause.current && !document.hidden && queue.length < 2) queue.push({ action, traceId });
+    else if (traceId !== undefined) diagnostics.current?.mark({ kind: 'drop', id: traceId, seat,
+      action, detail: pause.current || document.hidden ? 'inactive' : 'queue-full' });
   };
   const touchDevice = controls.touchMode === 'on' ||
     (controls.touchMode !== 'off' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
@@ -91,11 +101,24 @@ export function TagDuelPage() {
     const host = arena.current;
     let cancelled = false;
     let frameId = 0;
+    let padTimer: number | undefined;
     let free: (() => void) | undefined;
     let destroy: (() => void) | undefined;
     const keys = new Set<string>();
     const pads = createTagGamepads();
-    const clear = () => { keys.clear(); touch.current.clear(); for (const q of tagTouch.current) q.length = 0; };
+    const trace = performanceDetailsEnabled ? createTagDiagnostics() : null;
+    diagnostics.current = trace;
+    const debugWindow = window as Window & { pbTagDiagnostics?: () => ReturnType<ReturnType<typeof createTagDiagnostics>['read']> };
+    if (trace) debugWindow.pbTagDiagnostics = trace.read;
+    const quality = new AdaptiveRenderQuality(config.video.adaptiveQuality !== false);
+    const visible = new Map<number, { seat: number; target: string; action: TagTouchAction; tick: number }>();
+    const clear = () => {
+      keys.clear(); touch.current.clear();
+      tagTouch.current.forEach((q, seat) => {
+        if (trace) for (const g of q) trace.mark({ kind: 'drop', id: g.traceId, seat, action: g.action, detail: 'cleared' });
+        q.length = 0;
+      });
+    };
     const suspend = () => { clear(); pads.suspend(); };
     const togglePause = () => {
       clear();
@@ -128,7 +151,12 @@ export function TagDuelPage() {
     window.screen.orientation?.addEventListener('change', clear);
 
     const boot = async () => {
-      const [wasm, renderer] = await Promise.all([loadWasmSim(), import('../render/pixiCombat')]);
+      const started = performance.now();
+      const timed = <T,>(detail: string, promise: Promise<T>) => promise.then(value => {
+        trace?.mark({ kind: 'startup', detail, ms: performance.now() - started });
+        return value;
+      });
+      const [wasm, renderer] = await Promise.all([timed('wasm-ready', loadWasmSim()), timed('renderer-module', import('../render/pixiCombat'))]);
       if (cancelled) return;
       const readTeam = wasm.tagHUDView;
       const readScene = wasm.onlineRenderView;
@@ -141,7 +169,10 @@ export function TagDuelPage() {
       const snapshot = () => wasm.snapshot(id) as MatchSnapshot & { winnerPi: number | null };
       let previous = snapshot();
       const template = document.createElement('canvas');
-      const scene = await renderer.createPixiCombat(template, previous, match.teams, true, match.stageTime);
+      const scene = await renderer.createPixiCombat(template, previous, match.teams, true, match.stageTime, {
+        timing: trace ? (detail, ms) => trace.mark({ kind: 'startup', detail, ms }) : undefined,
+        parallelAtlasLoad: true,
+      });
       if (cancelled) { scene.destroy(); return; }
       destroy = scene.destroy;
       scene.app.canvas.classList.add('tag-duel-canvas');
@@ -159,14 +190,32 @@ export function TagDuelPage() {
       scene.sync(readScene(id), previous, teamState, { previous, blend: 1 });
       updateReserves(teamState);
       scene.app.render();
+      trace?.mark({ kind: 'startup', detail: 'first-render', ms: performance.now() - started });
       setReady(true);
       host.focus({ preventScroll: true });
 
       let lastFrame = performance.now();
       let elapsed = 0;
       let tick = previous.tick;
+      let lastQuality = quality.quality;
+      const traceBefore = [0, 0];
+      const traceTarget = [0, 0];
       const inputs: Action[][] = [[], []];
       const padActions: [PlayerAction[], PlayerAction[]] = [[], []];
+      const pollPads = () => {
+        padActions[0].length = padActions[1].length = 0;
+        if (document.hidden || !document.hasFocus()) return;
+        let connected: readonly (Gamepad | null)[];
+        try { connected = navigator.getGamepads?.() ?? []; } catch { return; }
+        if (pads.poll(connected, match.solo ? 1 : 2, !pause.current, performance.now(),
+            bindingRef.current.padBindings, controlsRef.current.gamepadDeadzone ?? .25,
+            padActions, queueTagAction)) togglePause();
+      };
+      // A pad tap must not disappear just because WebGL misses a paint. Keep
+      // button polling separate from the render loop; simulation still consumes
+      // actions at its fixed tick, and the queue handles delayed painting.
+      pollPads();
+      padTimer = window.setInterval(pollPads, 8);
       let appliedRules = rules.current;
       const frame = (now: number) => {
         const selected = rules.current;
@@ -174,10 +223,6 @@ export function TagDuelPage() {
           wasm.setRules?.(id, selected.difficulty, selected.hazards, selected.aiStyle);
           appliedRules = selected;
         }
-        padActions[0].length = padActions[1].length = 0;
-        if (!document.hidden && document.hasFocus() && pads.poll(navigator.getGamepads?.() ?? [], match.solo ? 1 : 2,
-            !pause.current, now, bindingRef.current.padBindings, controlsRef.current.gamepadDeadzone ?? .25,
-            padActions, queueTagAction)) togglePause();
         if (pause.current || document.hidden) {
           clear();
           lastFrame = now;
@@ -185,7 +230,8 @@ export function TagDuelPage() {
           frameId = requestAnimationFrame(frame);
           return;
         }
-        if (!document.hidden) elapsed += Math.min(stepMs * 5, now - lastFrame);
+        const frameMs = now - lastFrame;
+        elapsed += Math.min(stepMs * 5, frameMs);
         lastFrame = now;
         if (elapsed >= stepMs) {
           inputs[0].length = inputs[1].length = 0;
@@ -203,16 +249,44 @@ export function TagDuelPage() {
             // (hitstop or cinematic). Pause, blur and rotation still clear it.
             for (let seat = 0; seat < 2; seat++) {
               const queue = tagTouch.current[seat];
-              while (queue[0]?.blockedUntil !== undefined && queue[0].blockedUntil < now) queue.shift();
-              if (queue[0]) inputs[seat].push(queue[0].action);
+              while (queue[0]?.blockedUntil !== undefined && queue[0].blockedUntil < now) {
+                const g = queue.shift()!;
+                trace?.mark({ kind: 'drop', id: g.traceId, seat, action: g.action, detail: 'simulation-blocked', tick });
+              }
+              const g = queue[0];
+              if (!g) continue;
+              inputs[seat].push(g.action);
+              if (trace && g.traceId !== undefined) {
+                const base = seat * TAG_HUD_STRIDE;
+                const hud = readTeam(id);
+                const active = hud?.[base + TagHUDField.ActiveMember];
+                let target = g.action.endsWith('1') ? 0 : 1;
+                if (active === undefined || target >= active) target++;
+                traceTarget[seat] = target;
+                traceBefore[seat] = g.action.startsWith('tag') ? active ?? -1 :
+                  hud?.[base + TagHUDField.FirstMember + target * TAG_HUD_MEMBER_STRIDE + TagHUDMemberField.AssistCooldown] ?? 0;
+              }
             }
             const nextTick = wasm.step(id, inputs);
             for (let seat = 0; seat < 2; seat++) {
               const queue = tagTouch.current[seat];
               if (!queue[0]) continue;
               inputs[seat].pop();
-              if (nextTick !== tick) queue.shift();
-              else queue[0].blockedUntil ??= now + touchBufferMs;
+              if (nextTick !== tick) {
+                const g = queue.shift()!;
+                if (trace && g.traceId !== undefined) {
+                  const base = seat * TAG_HUD_STRIDE;
+                  const hud = readTeam(id);
+                  const target = traceTarget[seat];
+                  const active = hud?.[base + TagHUDField.ActiveMember];
+                  const cd = hud?.[base + TagHUDField.FirstMember + target * TAG_HUD_MEMBER_STRIDE + TagHUDMemberField.AssistCooldown];
+                  const accepted = g.action.startsWith('tag') ? active === target && active !== traceBefore[seat] :
+                    cd !== undefined && cd > traceBefore[seat];
+                  trace.mark({ kind: 'sim', id: g.traceId, seat, action: g.action, tick: nextTick,
+                    detail: accepted ? 'accepted' : 'not-applied' });
+                  if (accepted) visible.set(g.traceId, { seat, action: g.action, tick: nextTick, target: match.teams[seat][target] });
+                }
+              } else queue[0].blockedUntil ??= now + touchBufferMs;
             }
             tick = nextTick;
             elapsed -= stepMs;
@@ -221,11 +295,28 @@ export function TagDuelPage() {
           // Keep Tag on the same two-active-fighter camera as local Versus. The
           // current Wasm view is authoritative; assist/reserve slots never drive the zoom.
           const teamState = readTeam(id);
+          const drawStarted = performance.now();
           scene.sync(readScene(id), state, teamState, { previous, blend: 1 });
           updateReserves(teamState);
           previous = state;
           scene.app.render();
+          if (trace && visible.size) for (const [id, record] of visible) {
+            const isSwap = record.action.startsWith('tag');
+            const drawn = (scene.app.canvas.dataset.atlasActors ?? '').split(',').some(actor =>
+              actor.startsWith(`${record.seat + (isSwap ? 0 : 2)}:${record.target}:`));
+            if (!drawn && state.tick - record.tick < 24) continue;
+            trace.mark({ kind: 'draw', id, seat: record.seat, action: record.action, tick: state.tick,
+              detail: drawn ? 'submitted' : 'not-shown' });
+            visible.delete(id);
+          }
+          quality.record(Math.min(160, frameMs), performance.now() - drawStarted);
+          if (quality.quality !== lastQuality) {
+            lastQuality = quality.quality;
+            scene.setParticleStride(lastQuality.particleStep);
+            trace?.mark({ kind: 'quality', detail: String(lastQuality.particleStep), tick: state.tick });
+          }
           if (state.winnerPi === 0 || state.winnerPi === 1) {
+            window.clearInterval(padTimer);
             setWinnerId(state.players.find(player => player.slot === state.winnerPi)?.fighterId);
             setWinner(state.winnerPi);
             return;
@@ -242,7 +333,10 @@ export function TagDuelPage() {
     });
     return () => {
       cancelled = true;
+      if (debugWindow.pbTagDiagnostics === trace?.read) delete debugWindow.pbTagDiagnostics;
+      if (diagnostics.current === trace) diagnostics.current = null;
       cancelAnimationFrame(frameId);
+      window.clearInterval(padTimer);
       window.removeEventListener('keydown', keyboard, true);
       window.removeEventListener('keyup', keyboard, true);
       window.removeEventListener('blur', suspend);

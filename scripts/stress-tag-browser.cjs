@@ -48,7 +48,7 @@ const results = [];
       page.on('pageerror', e => row.errors.push(e.message));
       try {
         await page.addInitScript(seedTrace);
-        if (process.env.PB_TOUCH_STALL_MS) await page.addInitScript(() => {
+        if (process.env.PB_TOUCH_STALL_MS || process.env.PB_PAD_STALL_MS) await page.addInitScript(() => {
           const raf = window.requestAnimationFrame.bind(window);
           const cancel = window.cancelAnimationFrame.bind(window);
           let id = 0;
@@ -113,6 +113,10 @@ const results = [];
         row.startupMs = Math.round(performance.now() - startup);
         const actor = (str, timeout = 4500) => page.waitForFunction(str => document.querySelector('canvas[aria-label="Arena Duelo 3v3"]')
           ?.dataset.atlasActors?.includes(str), str, { timeout });
+        const completedGesture = async (seat, action) => {
+          await page.waitForFunction(([s, a]) => window.pbTagDiagnostics?.().some(event =>
+            event.kind === 'draw' && event.seat === s && event.action === a && event.detail === 'submitted'), [seat, action], { timeout: 6000 });
+        };
         const flag = () => canvas.getAttribute('data-atlas-actors');
         const a = slot => page.getByRole('button', { name: new RegExp(`^A${slot}: asistencia o relevo`) });
         const pause = page.getByRole('button', { name: 'Pausa', exact: true });
@@ -136,14 +140,15 @@ const results = [];
           if (process.env.PB_TOUCH_STALL_MS) await page.evaluate(ms => {
             window.addEventListener('pointerup', () => { window.__tagStallUntil = performance.now() + ms; }, { once: true });
           }, Number(process.env.PB_TOUCH_STALL_MS));
-          await measure(async () => { if (process.env.PB_TOUCH_STALL_MS) await Promise.all([touch('touchStart', [hit]), touch('touchEnd')]);
-            else { await touch('touchStart', [hit]); await touch('touchEnd'); } }, () => actor(`2:${who}:`));
+          await measure(() => Promise.all([touch('touchStart', [hit]), touch('touchEnd')]), () => completedGesture(0, `assistTap${btn}`));
+          row.expectedAssist = who;
           assert((await flag()).includes('0:bolivar:'));
           await a(btn).getByText(/Asist\. [1-4] s/).waitFor();
           at('touch hold');
           await page.waitForFunction(() => !document.querySelector('canvas[aria-label="Arena Duelo 3v3"]')?.dataset.atlasActors?.includes('2:'));
           const other = btn === 1 ? 2 : 1;
           await touch('touchStart', [await point(a(other), 2)]);
+          await completedGesture(0, `tagSwap${other}`);
           await actor(`0:${other === 1 ? 'lincoln' : 'aquiles'}:`);
           await touch('touchEnd');
           await page.waitForTimeout(90);
@@ -185,10 +190,15 @@ const results = [];
           await press(0, 2, false);
           await actor('0:bolivar:guard:');
           const assistButton = variant % 2 === 0 ? 4 : 5;
-          await press(1, assistButton, true);
-          await page.waitForTimeout(100);
-          await press(1, assistButton, false);
-          await actor(`3:${assistButton === 4 ? 'musashi' : 'juana'}:`);
+          at('gamepad p2 assist');
+          row.padPulseMs = await page.evaluate(([bit, delay]) => new Promise(resolve => {
+            if (delay > 0) window.__tagStallUntil = performance.now() + delay;
+            const started = performance.now();
+            const button = window.__pads[1].buttons[bit];
+            button.pressed = true;
+            setTimeout(() => { button.pressed = false; resolve(Math.round(performance.now() - started)); }, 100);
+          }), [assistButton, Number(process.env.PB_PAD_STALL_MS || 0)]);
+          await completedGesture(1, `assistTap${assistButton - 3}`);
           at('gamepad pause');
           await press(0, 9, true);
           await page.getByRole('heading', { name: 'Duelo en pausa' }).waitFor();
@@ -231,8 +241,9 @@ const results = [];
         row.failure = String(error.message).slice(0, 650);
         row.trace = await page.evaluate(() => window.__tagTrace?.slice(-100)).catch(() => undefined);
       }
+      row.diagnostics = await page.evaluate(() => window.pbTagDiagnostics?.()).catch(() => undefined);
       row.durationMs = Math.round(performance.now() - start);
-      console.log(JSON.stringify({ ...row, trace: row.trace?.slice(-4), frames: row.frames?.length ?? 0 }));
+      console.log(JSON.stringify({ ...row, diagnostics: row.diagnostics?.filter(item => ['input','sim','draw','drop'].includes(item.kind)), trace: row.trace?.slice(-4), frames: row.frames?.length ?? 0 }));
       writeFileSync(process.env.PB_REPORT || '/tmp/pb-tag-stress.json', JSON.stringify(results, null, 2));
       await page.close();
     }

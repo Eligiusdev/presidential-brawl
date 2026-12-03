@@ -25,7 +25,31 @@ const WIDTH = 1440;
 const HEIGHT = 810;
 const BAR_WIDTH = 140;
 
-export async function createPixiCombat(target: HTMLCanvasElement, initial: MatchSnapshot, teams?: readonly string[][], showPlayerCards = true, stageTime: StageTime = 'cycle') {
+export async function createPixiCombat(target: HTMLCanvasElement, initial: MatchSnapshot, teams?: readonly string[][], showPlayerCards = true, stageTime: StageTime = 'cycle',
+  options?: { timing?: (phase: string, ms: number) => void; parallelAtlasLoad?: boolean }) {
+  const stage = STAGES_DATA[initial.stage] ?? STAGES_DATA[0];
+  const ids = new Array<string>(MAX_PLAYERS).fill('');
+  initial.players.forEach((player, index) => { ids[slotOf(player, index)] = player.fighterId; });
+  const fighters = new Map(PRESIDENTS_DATA.map(fighter => [fighter.id, fighter]));
+  const roster = [...new Set([...ids, ...(teams?.flat() ?? [])].filter(Boolean))];
+  const time = <T,>(phase: string, promise: Promise<T>, start = performance.now()) => promise.then(value => {
+    options?.timing?.(phase, performance.now() - start);
+    return value;
+  });
+  const loading = new Map<string, ReturnType<typeof fighterAtlasArt>>();
+  // Start the selected leaders first, then reserves and the stage while WebGL
+  // opens. Atlas loading always resolves to authored art or a playable backup.
+  if (options?.parallelAtlasLoad) for (const id of roster) {
+    const fighter = fighters.get(id);
+    if (fighter) loading.set(id, fighterAtlasArt(fighter));
+  }
+  if (options?.timing && loading.size) void time('fighters-decode', Promise.all(loading.values())).catch(() => {});
+  const loadStage = () => time('arena-decode',
+    Promise.all((['day', 'night'] as const).map(period => Assets.load<Texture>(stageArtUrl(stage.id, period)))));
+  // Settle the early promise to avoid an unhandled rejection if WebGL fails.
+  const earlyStage = options?.parallelAtlasLoad ? loadStage().then(
+    result => ({ result } as const), error => ({ error } as const)) : undefined;
+  let particleStride = 1;
   const app = new Application();
   const ownedTextures: Texture[] = [];
   const ownedSources: ImageSource[] = [];
@@ -37,11 +61,11 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     for (const atlas of arenaAtlases) atlas.destroy();
   };
 
-  await app.init({
+  await time('webgl-init', app.init({
     width: 960, height: 540, autoStart: false, antialias: false,
     preference: 'webgl', resolution: Math.min(window.devicePixelRatio || 1, 1.5),
     backgroundColor: 0x10182a, backgroundAlpha: 1,
-  });
+  }));
   app.ticker.remove(app.render, app);
   app.ticker.maxFPS = 0;
   try {
@@ -53,8 +77,9 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     viewport.scale.set(960 / WIDTH);
     viewport.addChild(world, hud);
     app.stage.addChild(viewport);
-    const stage = STAGES_DATA[initial.stage] ?? STAGES_DATA[0];
-    const stageTextures = await Promise.all((['day', 'night'] as const).map(time => Assets.load<Texture>(stageArtUrl(stage.id, time))));
+    const loadedStage = await earlyStage;
+    if (loadedStage && 'error' in loadedStage) throw loadedStage.error;
+    const stageTextures = loadedStage?.result ?? await loadStage();
     const backgrounds = stageTextures.map(texture => {
       const sprite = new Sprite(texture);
       sprite.anchor.set(.5);
@@ -80,15 +105,11 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
     const ultimates = createPixiUltimates(world, art.effectTextures, ownedTextures);
     const ultimateArtReady = ultimates.load(teams ? teams.flat().map(fighterId => ({ fighterId })) : initial.players);
 
-    const ids = new Array<string>(MAX_PLAYERS).fill('');
-    initial.players.forEach((player, index) => { ids[slotOf(player, index)] = player.fighterId; });
-    const fighters = new Map(PRESIDENTS_DATA.map(fighter => [fighter.id, fighter]));
-    const roster = [...new Set([...ids, ...(teams?.flat() ?? [])].filter(Boolean))];
     const fallbackAtlases = new Map<string, (clip: PreviewAnimState) => Texture>();
-    const atlasResults = await Promise.allSettled(roster.map(async id => {
+    const atlasResults = await time('fighters-prepare', Promise.allSettled(roster.map(async id => {
       const fighter = fighters.get(id);
       if (!fighter) return;
-      const visual = await fighterAtlasArt(fighter);
+      const visual = await (loading.get(id) ?? fighterAtlasArt(fighter));
       if (!visual) {
         // A missing cosmetic asset must not invalidate the simulation or leave
         // a fighter invisible. Reuse the fighter's own palette and geometry.
@@ -140,7 +161,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
       const portrait = visual.portrait ? new Texture({ source: sourceFor(visual.portrait) }) : guard;
       if (portrait !== guard) ownedTextures.push(portrait);
       return [id, { art: visual, texture, portrait, guard }] as const;
-    }));
+    })));
     await ultimateArtReady;
     const readyAtlases = new Map<string, PixiAtlas>();
     for (const result of atlasResults) {
@@ -373,7 +394,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
         }
         const effects = snapshot.world.particles;
         for (let i = 0; i < particles.length; i++) {
-          const effect = effects?.[i];
+          const effect = effects?.[i * particleStride];
           const sprite = particles[i];
           sprite.visible = Boolean(effect);
           if (effect) {
@@ -385,9 +406,10 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
         }
       },
       destroy,
+      setParticleStride: (step: number) => { particleStride = Math.max(1, Math.floor(step)); },
     };
     scene.sync(null, initial);
-    await app.renderer.prepare.upload([app.stage, ...ownedTextures, art.effectTextures.dot]);
+    await time('gpu-upload', app.renderer.prepare.upload([app.stage, ...ownedTextures, art.effectTextures.dot]));
     ultimates.warmup(() => app.render());
     return scene;
   } catch (error) {
