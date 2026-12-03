@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
 import { VictoryShowcase } from '../components/VictoryShowcase';
 import { TouchControls } from '../components/TouchControls';
+import { TagTouchControls } from '../components/TagTouchControls';
+import { TagDpadSettings } from '../components/TagDpadSettings';
+import type { TagTouchAction } from '../input/tagTouchGestures';
 import { AI_STYLES, normalizeAIStyle } from '../config/aiStyles';
 import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS } from '../config/defaultConfig';
 import { PRESIDENTS_DATA } from '../data/presidents';
@@ -17,8 +20,9 @@ import type { HazardFrequency, PlayerAction, StageTime } from '../types/game';
 
 type Teams = [string[], string[]];
 type Settings = { teams: Teams; stage: number; solo: boolean; stageTime?: StageTime };
-type Action = PlayerAction | 'assist1' | 'assist2';
+type Action = PlayerAction | 'assist1' | 'assist2' | TagTouchAction;
 const stepMs = 1000 / 60;
+const touchBufferMs = 150;
 const bindings = new Map<string, { seat: number; action: Action }>();
 for (const [seat, layout] of [DEFAULT_P1_KEYS, DEFAULT_P2_KEYS].entries()) {
   for (const [action, codes] of Object.entries(layout)) {
@@ -71,6 +75,7 @@ export function TagDuelPage() {
   const winnerFighter = PRESIDENTS_DATA.find(item => item.id === winnerId);
   const arena = useRef<HTMLDivElement>(null);
   const touch = useRef(new Set<Action>());
+  const tagTouch = useRef<{ action: TagTouchAction; expires: number }[]>([]);
   const touchDevice = controls.touchMode === 'on' ||
     (controls.touchMode !== 'off' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
 
@@ -88,7 +93,7 @@ export function TagDuelPage() {
     let free: (() => void) | undefined;
     let destroy: (() => void) | undefined;
     const keys = new Set<string>();
-    const clear = () => { keys.clear(); touch.current.clear(); };
+    const clear = () => { keys.clear(); touch.current.clear(); tagTouch.current.length = 0; };
     const keyboard = (event: KeyboardEvent) => {
       if (event.type === 'keyup') keys.delete(event.code);
       if (event.type === 'keydown' && event.code === 'Escape' && !event.repeat &&
@@ -111,6 +116,9 @@ export function TagDuelPage() {
     window.addEventListener('keyup', keyboard, true);
     window.addEventListener('blur', clear);
     document.addEventListener('visibilitychange', clear);
+    window.addEventListener('pagehide', clear);
+    window.addEventListener('orientationchange', clear);
+    window.screen.orientation?.addEventListener('change', clear);
 
     const boot = async () => {
       const [wasm, renderer] = await Promise.all([loadWasmSim(), import('../render/pixiCombat')]);
@@ -126,10 +134,10 @@ export function TagDuelPage() {
       const snapshot = () => wasm.snapshot(id) as MatchSnapshot & { winnerPi: number | null };
       let previous = snapshot();
       const template = document.createElement('canvas');
-      template.className = 'tag-duel-canvas';
       const scene = await renderer.createPixiCombat(template, previous, match.teams, true, match.stageTime);
       if (cancelled) { scene.destroy(); return; }
       destroy = scene.destroy;
+      scene.app.canvas.classList.add('tag-duel-canvas');
       scene.app.canvas.setAttribute('aria-label', 'Arena Duelo 3v3');
       scene.app.canvas.dataset.stage = STAGES_DATA[previous.stage]?.id ?? arenaStage.id;
       host.appendChild(scene.app.canvas);
@@ -139,6 +147,7 @@ export function TagDuelPage() {
 
       let lastFrame = performance.now();
       let elapsed = 0;
+      let tick = previous.tick;
       const inputs: Action[][] = [[], []];
       let appliedRules = rules.current;
       const frame = (now: number) => {
@@ -164,7 +173,17 @@ export function TagDuelPage() {
           }
           for (const action of touch.current) inputs[0].push(action);
           while (elapsed >= stepMs) {
-            wasm.step(id, inputs);
+            // Hitstop can consume a frame without processing any inputs.
+            // Keep a short buffer, but never fire an old touch after a cinematic.
+            while (tagTouch.current[0]?.expires < now) tagTouch.current.shift();
+            const gesture = tagTouch.current[0];
+            if (gesture) inputs[0].push(gesture.action);
+            const nextTick = wasm.step(id, inputs);
+            if (gesture) {
+              inputs[0].pop();
+              if (nextTick !== tick) tagTouch.current.shift();
+            }
+            tick = nextTick;
             elapsed -= stepMs;
           }
           const state = snapshot();
@@ -195,6 +214,9 @@ export function TagDuelPage() {
       window.removeEventListener('keyup', keyboard, true);
       window.removeEventListener('blur', clear);
       document.removeEventListener('visibilitychange', clear);
+      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('orientationchange', clear);
+      window.screen.orientation?.removeEventListener('change', clear);
       clear();
       destroy?.();
       free?.();
@@ -203,6 +225,7 @@ export function TagDuelPage() {
 
   const resume = () => {
     touch.current.clear();
+    tagTouch.current.length = 0;
     pause.current = false;
     setPaused(false);
   };
@@ -230,6 +253,12 @@ export function TagDuelPage() {
       <h2 id="tag-pause-title" className="text-xl font-bold">Duelo en pausa</h2>
       {rulesFields}
       <TagControlGuide />
+      <details className="my-3">
+        <summary className="cursor-pointer font-semibold">Editar cruceta</summary>
+        <TagDpadSettings value={controls.touchDpad} scale={controls.touchScale}
+          usingDpad={controls.touchMovement !== 'joystick'}
+          onChange={touchDpad => updateConfig({ ...config, controls: { ...controls, touchMovement: 'buttons', touchDpad } })} />
+      </details>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="console-btn" autoFocus onClick={resume}>Continuar</button>
         <button type="button" className="console-btn" onClick={start}>Reiniciar</button>
@@ -250,14 +279,9 @@ export function TagDuelPage() {
     {ready && !paused && winner === null && touchDevice && <>
       <TouchControls onAction={touchAction} techniques hasGun={false} movement={controls.touchMovement}
         scale={controls.touchScale} joystick={controls.touchJoystick} dpad={controls.touchDpad} />
-      <div className="tag-duel-assists" aria-label="Asistencias">
-        {(['assist1', 'assist2'] as const).map((action, i) => <button type="button" key={action} className="console-btn"
-          onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); touchAction(action, true); }}
-          onPointerUp={() => touchAction(action, false)} onPointerCancel={() => touchAction(action, false)}
-          onLostPointerCapture={() => touchAction(action, false)}>
-          A{i + 1}
-        </button>)}
-      </div>
+      <TagTouchControls onAction={action => {
+        if (!pause.current && !document.hidden && tagTouch.current.length < 2) tagTouch.current.push({ action, expires: performance.now() + touchBufferMs });
+      }} />
     </>}
   </section>;
 
@@ -318,7 +342,7 @@ function TagControlGuide() {
   return <div className="mt-2 grid gap-2 text-sm">
     <p><strong>J1:</strong> WASD para moverte, J / H / K / N para L / M / H / S, L para esquivar, C para la definitiva y Q / E para A1 / A2.</p>
     <p><strong>J2:</strong> flechas para moverte, U / Núm. 4 / I / Núm. 5 para L / M / H / S, O para esquivar, M para la definitiva y [ / ] para A1 / A2.</p>
-    <p><strong>Táctil:</strong> usa la cruceta y los botones de ataque. Pulsa A1 o A2 para asistir o mantén el botón para relevar.</p>
+    <p><strong>Táctil:</strong> usa la cruceta y los botones de ataque. Toca A1 o A2 para asistir, o mantén el botón hasta llenar la barra para relevar.</p>
     <p><strong>Reflejo:</strong> pulsa S mientras te alejas del rival. <strong>Pausa:</strong> Esc o el botón Pausa.</p>
   </div>;
 }

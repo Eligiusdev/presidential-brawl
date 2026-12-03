@@ -100,3 +100,23 @@ func TestTagEliminationAndClock(t *testing.T) {
 		t.Fatal("clock did not use total team health")
 	}
 }
+
+func TestTagTouchCommandsDoNotDependOnDirection(t *testing.T) {
+	m := tagFixture(t)
+	team, fighter := &m.Tag.Teams[0], m.Fighters[0]
+	m.Step([][]string{{"right", "assistTap1"}, nil})
+	if team.AssistTicks == 0 || team.AssistMember != 1 || team.Active != 0 {
+		t.Fatal("a touch assist while walking forward must not swap fighters")
+	}
+	for range 24 {
+		m.Step(nil)
+	}
+	m.Step([][]string{{"left", "tagSwap2"}, nil})
+	if fighter.ID != "lincoln" || team.Active != 2 || team.AssistTicks != 0 {
+		t.Fatal("a touch swap while walking back must not trigger an assist")
+	}
+	m.Step(nil)
+	if team.AssistTicks != 0 {
+		t.Fatal("releasing a touch swap must not queue another action")
+	}
+}

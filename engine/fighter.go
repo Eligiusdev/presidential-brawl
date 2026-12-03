@@ -3,6 +3,8 @@ package sim
 import "math"
 
 type Input struct {
+	TagAssistTap uint8 `json:",omitempty"`
+	TagSwap uint8 `json:",omitempty"`
 	Assist1 bool `json:",omitempty"`
 	Assist2 bool `json:",omitempty"`
 	Medium bool `json:",omitempty"`
@@ -20,6 +22,10 @@ func parseInput(actions []string) Input {
 		case "down": in.Down = true
 		case "assist1": in.Assist1 = true
 		case "assist2": in.Assist2 = true
+		case "assistTap1": in.TagAssistTap |= 1
+		case "assistTap2": in.TagAssistTap |= 2
+		case "tagSwap1": in.TagSwap |= 1
+		case "tagSwap2": in.TagSwap |= 2
 		case "medium": in.Medium = true
 		case "special": in.Special = true
 		case "light": in.Light = true

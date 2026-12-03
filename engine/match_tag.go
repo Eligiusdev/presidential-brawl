@@ -19,7 +19,7 @@ type TagMemberState struct {
 }
 
 type TagTeamState struct {
-	CPU bool `json:",omitempty"`
+	CPU              bool `json:",omitempty"`
 	Members          [3]TagMemberState
 	Active           uint8
 	AssistMember     uint8
@@ -157,11 +157,13 @@ func (m *Match) updateTagTeam(f *Fighter, input Input) {
 		rival := m.Fighters[1-f.Slot]
 		forward := (input.Right && !input.Left && rival.CX() > f.CX()) ||
 			(input.Left && !input.Right && rival.CX() < f.CX())
-		if pressed && ((held == 0 && forward) || held == 17) && f.Atk == nil && team.AssistTicks == 0 {
+		explicitSwap := input.TagSwap&(1<<button) != 0
+		if (explicitSwap || pressed && ((held == 0 && forward) || held == 17)) && f.Atk == nil && team.AssistTicks == 0 {
 			m.swapTagFighter(f, team, target, false)
 			return
 		}
-		if !pressed && held > 0 && held < 18 && team.AssistTicks == 0 && member.AssistCDTicks == 0 {
+		explicitAssist := input.TagAssistTap&(1<<button) != 0
+		if (explicitAssist || !pressed && held > 0 && held < 18) && team.AssistTicks == 0 && member.AssistCDTicks == 0 {
 			member.AssistCDTicks = TagAssistCooldown
 			team.AssistMember, team.AssistTicks = target, 24
 			team.AssistFacing = f.Face

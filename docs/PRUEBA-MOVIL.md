@@ -6,3 +6,10 @@
 4. Comparar **FPS/cuadro p95** (fluidez; 16.7 ms equivale a ~60 FPS), **ping WebSocket** (ida y vuelta), **toque L a primera animación dibujada** (respuesta visual aproximada, hasta el envío del cuadro al navegador; no mide pantalla física ni daño) y **toque a confirmación** (hasta observar confirmación del servidor). p95 resume el extremo lento sin tomar un pico aislado como típico. Los contadores conservan hasta 240 muestras por métrica; anotar resultados antes de pasar a la revancha.
 
 Si solo se alarga el cuadro con ping estable, revisar carga local. Si suben ping y confirmación con FPS estables, investigar la ruta al servidor. Una animación rápida con confirmación lenta indica que la presentación local responde antes que el servidor. La velocidad contratada (Mbps) por sí sola no predice estos valores.
+
+## Duelo 3v3 táctil (local)
+
+1. Abrir **Combate → Duelo 3v3**, elegir **Jugador local** como rival y empezar. Con los equipos iniciales, mantener **Derecha** y tocar **A1**: Lincoln debe aparecer como asistencia sin reemplazar a Bolívar.
+2. Cuando se retire la asistencia, mantener **A2** hasta que la barra se llene (~300 ms): Aquiles debe quedar activo. Al soltar A2 no debe aparecer otra asistencia.
+3. En **Pausa → Editar cruceta** ajustar posición y tamaño, y continuar. Girar el teléfono en los dos sentidos y recargar: la cruceta debe conservar su posición relativa y tamaño elegido, ajustándose a los bordes si hay poco espacio.
+4. Girar durante una pulsación de A1 sin llegar al final de la barra: al soltar no debe dispararse una asistencia ni un relevo. Confirmar que la cruceta tampoco se queda pulsada.
