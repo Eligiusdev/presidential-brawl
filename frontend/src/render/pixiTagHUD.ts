@@ -17,6 +17,10 @@ export function createPixiTagHUD(layer: Container, teams: readonly string[][], p
     const panel = new Sprite(Texture.WHITE);
     panel.width = 205;
     panel.height = 76;
+    const trim = new Sprite(Texture.WHITE);
+    trim.width = 4;
+    trim.height = 76;
+    trim.tint = seat === 0 ? 0x52cffe : 0xff817f;
     const icon = new Sprite(portrait(id));
     icon.anchor.set(.5);
     icon.scale.set(48 / Math.max(icon.texture.width, icon.texture.height));
@@ -35,9 +39,9 @@ export function createPixiTagHUD(layer: Container, teams: readonly string[][], p
       bar.height = 8;
       bar.width = 0;
     }
-    card.addChild(panel, icon, name, status, blue, health);
+    card.addChild(panel, trim, icon, name, status, blue, health);
     layer.addChild(card);
-    return { panel, status, blue, health, lastStatus: -1 };
+    return { panel, trim, icon, status, blue, health, lastStatus: -1 };
   }));
   return (state: Uint32Array | null, tick: number) => {
     const seconds = Math.max(0, 180 - Math.floor(tick / 60));
@@ -61,6 +65,9 @@ export function createPixiTagHUD(layer: Container, teams: readonly string[][], p
         if (status !== card.lastStatus) {
           card.lastStatus = status;
           card.panel.tint = status === 1 ? 0x395878 : 0x192638;
+          card.trim.alpha = status === 1 ? 1 : status === 0 ? .18 : .55;
+          card.icon.alpha = status === 0 ? .37 : 1;
+          card.status.tint = status === 0 ? 0xff9c9a : status === 1 ? 0xffd77a : 0xe5f1ff;
           card.status.text = status === 0 ? 'KO' : status === 1 ? 'Activo' :
             `A${assist} · ${cooldown ? `${cooldown} s` : 'Lista'}`;
         }

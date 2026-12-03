@@ -2559,3 +2559,6 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
   margin-inline: auto;
   pointer-events: none;
 }
+
+.tag-duel-arena:focus { outline: none; }
+.tag-duel-assist[aria-disabled="true"] { color: #ffb0ad; background: #261e2c; }

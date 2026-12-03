@@ -1,5 +1,5 @@
 import { useGame } from '../game/GameContext';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
 import { VictoryShowcase } from '../components/VictoryShowcase';
@@ -8,7 +8,8 @@ import { TagTouchControls } from '../components/TagTouchControls';
 import { TagDpadSettings } from '../components/TagDpadSettings';
 import type { TagTouchAction } from '../input/tagTouchGestures';
 import { AI_STYLES, normalizeAIStyle } from '../config/aiStyles';
-import { DEFAULT_P1_KEYS, DEFAULT_P2_KEYS } from '../config/defaultConfig';
+import { createTagGamepads, tagKeyboardBindings, tagPadBindings, type TagAction as Action } from '../input/tagGamepad';
+import { readTagReserves, type TagReserve } from '../render/tagReserves';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { FighterSelectionCard } from '../components/FighterSelectionCard';
 import { PortraitCanvas } from '../components/PortraitCanvas';
@@ -20,19 +21,8 @@ import type { HazardFrequency, PlayerAction, StageTime } from '../types/game';
 
 type Teams = [string[], string[]];
 type Settings = { teams: Teams; stage: number; solo: boolean; stageTime?: StageTime };
-type Action = PlayerAction | 'assist1' | 'assist2' | TagTouchAction;
 const stepMs = 1000 / 60;
 const touchBufferMs = 150;
-const bindings = new Map<string, { seat: number; action: Action }>();
-for (const [seat, layout] of [DEFAULT_P1_KEYS, DEFAULT_P2_KEYS].entries()) {
-  for (const [action, codes] of Object.entries(layout)) {
-    for (const code of codes) bindings.set(code, { seat, action: action as PlayerAction });
-  }
-}
-bindings.set('KeyQ', { seat: 0, action: 'assist1' });
-bindings.set('KeyE', { seat: 0, action: 'assist2' });
-bindings.set('BracketLeft', { seat: 1, action: 'assist1' });
-bindings.set('BracketRight', { seat: 1, action: 'assist2' });
 
 export function TagDuelPage() {
   const { config, updateConfig } = useGame();
@@ -45,6 +35,12 @@ export function TagDuelPage() {
   const [preview, setPreview] = useState({ seat: 0, slot: 0 });
   const [difficulty, setDifficulty] = useState<number>(savedRules.aiDifficulty);
   const [hazards, setHazards] = useState<HazardFrequency>('normal');
+  const controlsRef = useRef(controls);
+  controlsRef.current = controls;
+  const bindings = useMemo(() => tagKeyboardBindings(controls.p1, controls.p2), [controls.p1, controls.p2]);
+  const padBindings = useMemo(() => tagPadBindings(controls.gamepadBindings), [controls.gamepadBindings]);
+  const bindingRef = useRef({ bindings, padBindings });
+  bindingRef.current = { bindings, padBindings };
   const rules = useRef({ difficulty, hazards, aiStyle });
   rules.current = { difficulty, hazards, aiStyle };
   const rulesFields = <fieldset className="my-2 grid gap-2">
@@ -75,14 +71,19 @@ export function TagDuelPage() {
   const winnerFighter = PRESIDENTS_DATA.find(item => item.id === winnerId);
   const arena = useRef<HTMLDivElement>(null);
   const touch = useRef(new Set<Action>());
-  const tagTouch = useRef<{ action: TagTouchAction; expires: number }[]>([]);
+  const tagTouch = useRef<[ { action: TagTouchAction; blockedUntil?: number }[], { action: TagTouchAction; blockedUntil?: number }[] ]>([[], []]);
+  const [reserves, setReserves] = useState<TagReserve[]>([]);
+  const queueTagAction = (seat: number, action: TagTouchAction) => {
+    const queue = tagTouch.current[seat];
+    if (!pause.current && !document.hidden && queue.length < 2) queue.push({ action });
+  };
   const touchDevice = controls.touchMode === 'on' ||
     (controls.touchMode !== 'off' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
 
   useEffect(() => {
     const menu = dialog.current;
     if (paused && menu && !menu.open) menu.showModal();
-    if (!paused && menu?.open) menu.close();
+    if (!paused && menu?.open) { menu.close(); arena.current?.focus({ preventScroll: true }); }
   }, [paused]);
 
   useEffect(() => {
@@ -93,29 +94,35 @@ export function TagDuelPage() {
     let free: (() => void) | undefined;
     let destroy: (() => void) | undefined;
     const keys = new Set<string>();
-    const clear = () => { keys.clear(); touch.current.clear(); tagTouch.current.length = 0; };
+    const pads = createTagGamepads();
+    const clear = () => { keys.clear(); touch.current.clear(); for (const q of tagTouch.current) q.length = 0; };
+    const suspend = () => { clear(); pads.suspend(); };
+    const togglePause = () => {
+      clear();
+      pause.current = !pause.current;
+      setPaused(pause.current);
+    };
     const keyboard = (event: KeyboardEvent) => {
       if (event.type === 'keyup') keys.delete(event.code);
       if (event.type === 'keydown' && event.code === 'Escape' && !event.repeat &&
           !pause.current && !host.parentElement?.querySelector('[data-tag-finished]')) {
         event.preventDefault();
         event.stopPropagation();
-        clear();
-        pause.current = true;
-        setPaused(true);
+        togglePause();
         return;
       }
       if (pause.current) return;
-      if (event.altKey || event.ctrlKey || event.metaKey || !bindings.has(event.code)) return;
-      if (event.target instanceof Element && event.target.closest('button,a,select,input')) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || !bindingRef.current.bindings.has(event.code)) return;
+      if (event.target instanceof Element && (event.target.closest('select,input,textarea,[contenteditable=true]') ||
+          (['Enter', 'Space'].includes(event.code) && event.target.closest('button,a')))) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.type === 'keydown') keys.add(event.code);
     };
     window.addEventListener('keydown', keyboard, true);
     window.addEventListener('keyup', keyboard, true);
-    window.addEventListener('blur', clear);
-    document.addEventListener('visibilitychange', clear);
+    window.addEventListener('blur', suspend);
+    document.addEventListener('visibilitychange', suspend);
     window.addEventListener('pagehide', clear);
     window.addEventListener('orientationchange', clear);
     window.screen.orientation?.addEventListener('change', clear);
@@ -141,14 +148,25 @@ export function TagDuelPage() {
       scene.app.canvas.setAttribute('aria-label', 'Arena Duelo 3v3');
       scene.app.canvas.dataset.stage = STAGES_DATA[previous.stage]?.id ?? arenaStage.id;
       host.appendChild(scene.app.canvas);
-      scene.sync(readScene(id), previous, readTeam(id), { previous, blend: 1 });
+      let lastReserves = '';
+      const updateReserves = (state: Uint32Array | null) => {
+        if (!touchDevice) return;
+        const next = readTagReserves(match.teams[0], state);
+        const key = next.map(({id, cooldown, ko}) => `${id}:${cooldown}:${Number(ko)}`).join('|');
+        if (key !== lastReserves) { lastReserves = key; setReserves(next); }
+      };
+      const teamState = readTeam(id);
+      scene.sync(readScene(id), previous, teamState, { previous, blend: 1 });
+      updateReserves(teamState);
       scene.app.render();
       setReady(true);
+      host.focus({ preventScroll: true });
 
       let lastFrame = performance.now();
       let elapsed = 0;
       let tick = previous.tick;
       const inputs: Action[][] = [[], []];
+      const padActions: [PlayerAction[], PlayerAction[]] = [[], []];
       let appliedRules = rules.current;
       const frame = (now: number) => {
         const selected = rules.current;
@@ -156,7 +174,11 @@ export function TagDuelPage() {
           wasm.setRules?.(id, selected.difficulty, selected.hazards, selected.aiStyle);
           appliedRules = selected;
         }
-        if (pause.current) {
+        padActions[0].length = padActions[1].length = 0;
+        if (!document.hidden && document.hasFocus() && pads.poll(navigator.getGamepads?.() ?? [], match.solo ? 1 : 2,
+            !pause.current, now, bindingRef.current.padBindings, controlsRef.current.gamepadDeadzone ?? .25,
+            padActions, queueTagAction)) togglePause();
+        if (pause.current || document.hidden) {
           clear();
           lastFrame = now;
           elapsed = 0;
@@ -168,20 +190,29 @@ export function TagDuelPage() {
         if (elapsed >= stepMs) {
           inputs[0].length = inputs[1].length = 0;
           for (const key of keys) {
-            const command = bindings.get(key);
-            if (command && (!match.solo || command.seat === 0)) inputs[command.seat].push(command.action);
+            for (const command of bindingRef.current.bindings.get(key) ?? []) {
+              if (!match.solo || command.seat === 0) inputs[command.seat].push(command.action);
+            }
           }
           for (const action of touch.current) inputs[0].push(action);
+          inputs[0].push(...padActions[0]);
+          inputs[1].push(...padActions[1]);
           while (elapsed >= stepMs) {
-            // Hitstop can consume a frame without processing any inputs.
-            // Keep a short buffer, but never fire an old touch after a cinematic.
-            while (tagTouch.current[0]?.expires < now) tagTouch.current.shift();
-            const gesture = tagTouch.current[0];
-            if (gesture) inputs[0].push(gesture.action);
+            // Give a touch one simulation opportunity even if browser painting
+            // stalls. Only age it once the simulation explicitly cannot advance
+            // (hitstop or cinematic). Pause, blur and rotation still clear it.
+            for (let seat = 0; seat < 2; seat++) {
+              const queue = tagTouch.current[seat];
+              while (queue[0]?.blockedUntil !== undefined && queue[0].blockedUntil < now) queue.shift();
+              if (queue[0]) inputs[seat].push(queue[0].action);
+            }
             const nextTick = wasm.step(id, inputs);
-            if (gesture) {
-              inputs[0].pop();
-              if (nextTick !== tick) tagTouch.current.shift();
+            for (let seat = 0; seat < 2; seat++) {
+              const queue = tagTouch.current[seat];
+              if (!queue[0]) continue;
+              inputs[seat].pop();
+              if (nextTick !== tick) queue.shift();
+              else queue[0].blockedUntil ??= now + touchBufferMs;
             }
             tick = nextTick;
             elapsed -= stepMs;
@@ -189,7 +220,9 @@ export function TagDuelPage() {
           const state = snapshot();
           // Keep Tag on the same two-active-fighter camera as local Versus. The
           // current Wasm view is authoritative; assist/reserve slots never drive the zoom.
-          scene.sync(readScene(id), state, readTeam(id), { previous, blend: 1 });
+          const teamState = readTeam(id);
+          scene.sync(readScene(id), state, teamState, { previous, blend: 1 });
+          updateReserves(teamState);
           previous = state;
           scene.app.render();
           if (state.winnerPi === 0 || state.winnerPi === 1) {
@@ -212,8 +245,8 @@ export function TagDuelPage() {
       cancelAnimationFrame(frameId);
       window.removeEventListener('keydown', keyboard, true);
       window.removeEventListener('keyup', keyboard, true);
-      window.removeEventListener('blur', clear);
-      document.removeEventListener('visibilitychange', clear);
+      window.removeEventListener('blur', suspend);
+      document.removeEventListener('visibilitychange', suspend);
       window.removeEventListener('pagehide', clear);
       window.removeEventListener('orientationchange', clear);
       window.screen.orientation?.removeEventListener('change', clear);
@@ -225,7 +258,7 @@ export function TagDuelPage() {
 
   const resume = () => {
     touch.current.clear();
-    tagTouch.current.length = 0;
+    for (const q of tagTouch.current) q.length = 0;
     pause.current = false;
     setPaused(false);
   };
@@ -241,18 +274,18 @@ export function TagDuelPage() {
     else touch.current.delete(action);
   };
 
-  if (match) return <section className="tag-duel tag-duel-playing" aria-label="Duelo 3v3">
-    <div className="tag-duel-arena" ref={arena} />
+  if (match) return <section className="tag-duel tag-duel-playing" aria-label="Duelo 3v3" data-gamepad-tag-playing={ready && !paused && winner === null ? '' : undefined}>
+    <div className="tag-duel-arena" ref={arena} tabIndex={-1} />
     <button type="button" className="console-btn tag-duel-exit" onClick={() => {
       if (!ready || winner !== null || error) { resume(); setMatch(null); return; }
       pause.current = true;
       setPaused(true);
     }}>{ready && winner === null && !error ? 'Pausa' : 'Volver a equipos'}</button>
-    <dialog ref={dialog} className="m-auto max-h-[90dvh] w-[min(92vw,34rem)] overflow-auto rounded-xl bg-[#111e34] p-5 text-white backdrop:bg-black/70"
+    <dialog ref={dialog} data-gamepad-overlay={paused ? '' : undefined} className="m-auto max-h-[90dvh] w-[min(92vw,34rem)] overflow-auto rounded-xl bg-[#111e34] p-5 text-white backdrop:bg-black/70"
       aria-labelledby="tag-pause-title" onCancel={event => { event.preventDefault(); resume(); }}>
       <h2 id="tag-pause-title" className="text-xl font-bold">Duelo en pausa</h2>
       {rulesFields}
-      <TagControlGuide />
+      <TagControlGuide controls={controls} />
       <details className="my-3">
         <summary className="cursor-pointer font-semibold">Editar cruceta</summary>
         <TagDpadSettings value={controls.touchDpad} scale={controls.touchScale}
@@ -260,7 +293,7 @@ export function TagDuelPage() {
           onChange={touchDpad => updateConfig({ ...config, controls: { ...controls, touchMovement: 'buttons', touchDpad } })} />
       </details>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className="console-btn" autoFocus onClick={resume}>Continuar</button>
+        <button type="button" className="console-btn" autoFocus onClick={resume} data-gamepad-back>Continuar</button>
         <button type="button" className="console-btn" onClick={start}>Reiniciar</button>
         <button type="button" className="console-btn" onClick={() => { resume(); setMatch(null); }}>Volver a equipos</button>
       </div>
@@ -279,9 +312,7 @@ export function TagDuelPage() {
     {ready && !paused && winner === null && touchDevice && <>
       <TouchControls onAction={touchAction} techniques hasGun={false} movement={controls.touchMovement}
         scale={controls.touchScale} joystick={controls.touchJoystick} dpad={controls.touchDpad} />
-      <TagTouchControls onAction={action => {
-        if (!pause.current && !document.hidden && tagTouch.current.length < 2) tagTouch.current.push({ action, expires: performance.now() + touchBufferMs });
-      }} />
+      <TagTouchControls reserves={reserves} onAction={action => queueTagAction(0, action)} />
     </>}
   </section>;
 
@@ -332,16 +363,19 @@ export function TagDuelPage() {
     </details>
     <details className="w-full max-w-[720px] rounded-lg bg-[#111e34] p-3">
       <summary className="cursor-pointer font-semibold">Controles del duelo</summary>
-      <TagControlGuide />
+      <TagControlGuide controls={controls} />
     </details>
     <button type="button" className="console-btn" onClick={start}>Empezar duelo</button>
   </section>;
 }
 
-function TagControlGuide() {
+function TagControlGuide({ controls }: { controls: ReturnType<typeof useGame>['config']['controls'] }) {
+  const keyName = (key: string) => key.replace(/^Key|^Arrow/, '').replace(/^Numpad/, 'Núm. ');
+  const keys = ([controls.p1, controls.p2]).map(layout => ([layout.light, layout.medium, layout.heavy, layout.special])
+    .map(codes => keyName(codes[0] ?? 'Sin asignar')).join(' / '));
   return <div className="mt-2 grid gap-2 text-sm">
-    <p><strong>J1:</strong> WASD para moverte, J / H / K / N para L / M / H / S, L para esquivar, C para la definitiva y Q / E para A1 / A2.</p>
-    <p><strong>J2:</strong> flechas para moverte, U / Núm. 4 / I / Núm. 5 para L / M / H / S, O para esquivar, M para la definitiva y [ / ] para A1 / A2.</p>
+    <p><strong>Teclado:</strong> L/M/H/S: J1 ({keys[0]}) · J2 ({keys[1]}). Asistencia: Q/E o [ / ], salvo que hayas asignado esas teclas a otra acción.</p>
+    <p><strong>Mando estándar:</strong> toca LB/RB (L1/R1) para asistir o mantén para relevar. Start abre y cierra la pausa.</p>
     <p><strong>Táctil:</strong> usa la cruceta y los botones de ataque. Toca A1 o A2 para asistir, o mantén el botón hasta llenar la barra para relevar.</p>
     <p><strong>Reflejo:</strong> pulsa S mientras te alejas del rival. <strong>Pausa:</strong> Esc o el botón Pausa.</p>
   </div>;
