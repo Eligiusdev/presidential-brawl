@@ -81,6 +81,14 @@ jobs:
             exit 1
           fi
 
+      - name: Verify installable PWA before artifact upload
+        shell: bash
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          node --test scripts/verify-pwa-artifact.test.mjs
+          node scripts/verify-pwa-artifact.mjs frontend/dist "${PAGES_BASE_PATH%/}/" "$GITHUB_SHA"
+
       - name: Set artifact name
         id: artifact_name
         run: echo "value=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

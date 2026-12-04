@@ -82,13 +82,20 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 			}
 		}
 		if !hasAny || now.Sub(room.Updated) > 30*time.Minute {
+			// The close handshake can wait for a slow peer. Keep it off the
+			// shared simulation ticker and never do socket I/O under Room.Mu.
+			var expired []*rooms.Client
 			for _, p := range room.Players {
 				if p != nil && p.WS != nil {
-					p.WS.Close(websocket.StatusNormalClosure, "expired")
+					expired = append(expired, p.WS)
 				}
 			}
 			room.Mu().Unlock()
 			reg.Delete(room.Code)
+			for _, client := range expired {
+				client.Stop()
+				go client.Conn().Close(websocket.StatusNormalClosure, "expired")
+			}
 			continue
 		}
 		if room.Match == nil || room.Standings != nil {
@@ -207,7 +214,7 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 		if standings != nil {
 			state, recipients := room.State()
 			for _, client := range recipients {
-				_ = client.SendJSON(state)
+				client.QueueTerminalState(state)
 			}
 		}
 	}

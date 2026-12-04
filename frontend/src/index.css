@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts/fonts.css";
 
 @layer base {
   :root {
@@ -165,11 +166,14 @@
 }
 .apex-arena-backdrop { display: none; }
 .apex-frame-menu { width: 100%; height: 100%; }
+.apex-frame[data-static-cover] > :is(.apex-arena, .apex-arena-backdrop) { display: none; }
 .apex-menu {
   background: radial-gradient(ellipse at 70% 0%, #243b56 0%, #111d30 44%, #090f1d 100%);
   color: #eaf1fe;
 }
 .apex-title {
+  /* The image is optional. An opaque fallback must paint on the first frame. */
+  background-color: #0b0e17;
   background-image: linear-gradient(90deg, #080d19f5 0%, #0a1424e8 33%, #0a142429 100%), var(--apex-cover);
   background-size: cover;
   background-position: 58% center;

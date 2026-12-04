@@ -1,3 +1,4 @@
+import { isStaticCoverPath } from './staticCoverPath';
 import { AdaptiveRenderQuality } from '../engine/renderPerformance';
 import { preloadMatchArt } from '../engine/matchArt';
 import { clearPerformanceSamples, performanceMetricsEnabled, samplePerformance } from '../engine/performanceMetrics';
@@ -280,6 +281,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const loc = locationRef.current;
     const curPath = normPath(loc.pathname);
     if (curPath === '/config') return;
+    // Browser Back can reach a cover before the route effect resets the
+    // engine screen. Do not let that unchanged match reopen its old URL.
+    if (!screenChanged && screen !== 'TITLE' && isStaticCoverPath(curPath)) return;
     const menuPaths = ['/', '/combat', '/gallery', '/online', '/tag', '/beta'];
     const viewPaths = ['/select', '/play', '/replay', '/result'];
     const legacyPath = curPath === '/visualizar' || curPath.startsWith('/room/') || /^\/result\/(defeat|censure|champion)$/.test(curPath);
@@ -477,7 +481,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     let lastPaint = 0, nextPaintAt = 0, lastScreen = '', backdropStage = '', backdropNight = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const rawDt = now - last; last = now; if (onlineActive.current || ["/tag", "/beta"].includes(normPath(locationRef.current.pathname))) return;
+      const rawDt = now - last;
+      last = now;
+      const route = normPath(locationRef.current.pathname);
+      if (isStaticCoverPath(route)) {
+        // The cover is static; never paint attract/demo combat under it, even
+        // while navigating back from a match or decoding its background art.
+        acc = 0; nextPaintAt = now; lastPaint = 0;
+        return;
+      }
+      if (onlineActive.current || ["/tag", "/beta"].includes(route)) return;
       acc += Math.min(50, Math.max(0, rawDt));
       const curScreen = screenRef.current;
       const isAttract = curScreen === 'TITLE' || curScreen === 'SELECT';

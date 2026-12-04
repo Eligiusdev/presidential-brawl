@@ -11,3 +11,43 @@
     object-position: center;
   }
 }
+
+/* Stay out of touch hit-testing and keep the live region mounted when empty. */
+.online-connection-notice {
+  position: absolute;
+  z-index: 11;
+  top: 30%;
+  inset-inline: 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+.online-connection-notice > span {
+  border: 1px solid #b58b48;
+  border-radius: 6px;
+  padding: 4px 9px;
+  background: #10192ef5;
+  color: #fff3d9;
+  font-size: clamp(11px, 2.7vw, 13px);
+}
+
+/* Diagnostics are mounted only with ?perf=1. Keep results scrollable on phones. */
+.online-perf-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  border: 1px solid #2c3959;
+  border-radius: 6px;
+  padding: 8px;
+  background: #0c1224;
+  color: #d9e7ff;
+  font-size: 12px;
+}
+.online-perf-report > :not(strong, button) { grid-column: 1 / -1; }
+.online-perf-report .console-btn { min-height: 32px; }
+.online-perf-report summary { cursor: pointer; }
+.online-perf-report-json { display: block; width: 100%; resize: vertical; font: 11px monospace; }
+.online-perf-reconnecting { position: absolute; z-index: 21; bottom: 62px; left: 8px; max-width: calc(100% - 16px); }
+.online-results:has(.online-perf-report) { align-content: safe center; }

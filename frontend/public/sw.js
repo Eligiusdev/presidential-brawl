@@ -45,7 +45,9 @@ self.addEventListener('install', event => {
     }));
     await Promise.all(hits.map(([req, res]) => cache.put(req, res)));
     await cache.put(index, page);
-    const optional = [...files.filter(file => file.startsWith('sim/')), ...optionalArt];
+    // Warm the default alphabet for offline menus; other scripts cache on use.
+    const optional = [...files.filter(file => file.startsWith('sim/') ||
+      /^assets\/[^/]+-latin-[\w-]{8}\.woff2$/.test(file)), ...optionalArt];
     await Promise.allSettled(optional.map(file =>
       cache.add(new Request(new URL(file, scope), { cache: 'reload', signal: AbortSignal.timeout(6000) }))));
     activeKey = key;
@@ -88,7 +90,7 @@ async function asset(request, path) {
   const cached = await cache?.match(request, { ignoreVary: true });
   if (cached) return cached;
   // Never search earlier releases for mutable art at shared URLs.
-  if (/^assets\/[^/]+-[\w-]{8}\.(?:js|css)$/.test(path)) {
+  if (/^assets\/[^/]+-[\w-]{8}\.(?:js|css|woff2)$/.test(path)) {
     const keys = await shellKeys().catch(() => []);
     const current = buildVersion ? prefix + buildVersion : activeKey;
     for (const key of keys.reverse()) {

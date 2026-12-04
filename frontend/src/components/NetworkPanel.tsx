@@ -21,6 +21,8 @@ import { renderMatchState, type MatchSnapshot, type RoomState, type ServerRoomMe
 import { decodeSnapshotFrame } from '../network/protoAdapter';
 import { worldFromRich } from '../sim/wasmWorld';
 import { OnlineMatchHUD } from './OnlineMatchHUD';
+import { OnlinePerformanceReport } from './OnlinePerformanceReport';
+import { readOnlinePerformanceReport, type OnlineReportEnd, type OnlinePerformanceReport as FrozenOnlineReport } from '../engine/onlinePerformanceReport';
 import { OnlineDiagnostics } from './OnlineDiagnostics';
 import { SnapshotPlayback } from '../network/snapshotPlayback';
 import { RoomPing } from '../network/roomPing';
@@ -102,6 +104,13 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const retryUntil = useRef(0);
   const [busy, setBusy] = useState(false);
   const [pingMs, setPingMs] = useState<number | null>(null);
+  const [roundReport, setRoundReport] = useState<FrozenOnlineReport | null>(null);
+  const measurement = useRef<{ active: boolean; roundId: number | undefined } | null>(null);
+  function keepRoundReport(end: OnlineReportEnd) {
+    if (!performanceMetricsEnabled || !measurement.current?.active) return;
+    const report = readOnlinePerformanceReport(end);
+    if (report) setRoundReport(report);
+  }
   const [snapshot, setSnapshot] = useState<MatchSnapshot | null>(null);
   const publishedHud = useRef<MatchSnapshot | null>(null);
   const roomRef = useRef(room);
@@ -195,6 +204,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       retryUntil.current = 0;
       setRecovering(false);
       setIncompatible(false);
+      if (performanceMetricsEnabled) { measurement.current = null; setRoundReport(null); }
       setRoom(null);
       setSeat(null);
       setSnapshot(null);
@@ -367,6 +377,12 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       if (data.type === 'room') {
         if (wireRoom?.revision !== undefined && data.revision !== undefined && data.revision <= wireRoom.revision) return;
         const reset = wireRoom?.playing !== data.playing || wireRoom?.roundId !== data.roundId;
+        const priorRoom = wireRoom ?? roomRef.current;
+        if (priorRoom?.playing && !priorRoom.standings && (data.standings || !data.playing)) {
+          const disconnectedPlayer = priorRoom.players.some((player, index) => player && !data.players[index]?.connected);
+          keepRoundReport(disconnectedPlayer ? 'disconnected' : 'round-ended');
+        }
+        if (!data.playing) measurement.current = null;
         wireRoom = data;
         setRoom(data);
         if (reset) {
@@ -436,6 +452,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     function disconnected(closeCode: number, reason: string) {
       stopWatching();
       if (socket.current !== ws) return;
+      const lastRoom = wireRoom ?? roomRef.current;
+      if (lastRoom?.playing && !lastRoom.standings) keepRoundReport('disconnected');
       setPingMs(null);
       socket.current = null;
       setBusy(false);
@@ -525,6 +543,10 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     const mobile = document.documentElement.hasAttribute('data-mobile');
     const roomDuel = roomRef.current?.maxPlayers === 2;
     const quality = new AdaptiveRenderQuality(mode === 'hd' || config.video.adaptiveQuality !== false, mobile && mode !== 'hd');
+    if (performanceMetricsEnabled) {
+      if (measurement.current?.roundId !== room?.roundId) setRoundReport(null);
+      measurement.current = { active: true, roundId: room?.roundId };
+    }
     clearPerformanceSamples();
     const stopOnlinePerformance = startOnlinePerformance();
     pendingTouches.current = [];
@@ -708,6 +730,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         target.hidden = false;
         target.parentElement?.classList.remove('pixi-combat-active');
       }
+      if (measurement.current) measurement.current.active = false;
       stopOnlinePerformance();
       rollbackTimeline.current?.dispose();
       rollbackTimeline.current = null;
@@ -727,6 +750,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     url.searchParams.set('refresh', Date.now().toString());
     location.replace(url);
   };
+  const savedDiagnostics = performanceMetricsEnabled && roundReport && <OnlinePerformanceReport report={roundReport} />;
   const reloadButton = incompatible && <button type="button" className="console-btn" onClick={reload}>Recargar el juego</button>;
   const gameModes: Array<{ value: 'ffa' | 'tournament' | 'champion'; label: string; desc: string; icon: typeof Swords }> = [
     { value: 'ffa', label: 'Todos contra todos', desc: 'Cada jugador pelea por su cuenta', icon: Globe },
@@ -747,6 +771,10 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const localFighter = snapshot?.players.find(player => player.slot === seat?.slot);
   const groupArena = (snapshot?.players.length ?? (room?.mode === 'champion' ? 2 : room?.maxPlayers ?? 2)) > 2;
   const cleanOnline = (config.video.onlineGraphics ?? 'auto') !== 'arcade';
+  const rivalDisconnected = room?.maxPlayers === 2 && seat != null &&
+    room.players.some(player => player != null && player.slot !== seat.slot && !player.connected);
+  const connectionNotice = !playing ? '' : recovering ? 'Intentando recuperar tu conexión…'
+    : rivalDisconnected ? 'Tu rival perdió la conexión. Puede volver a la partida.' : '';
   if (room && seat) return <section data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${cleanOnline ? '' : crtClass}`} aria-label="Combate en línea">
     <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} pingMs={pingMs} />
     {performanceMetricsEnabled && playing && <OnlineDiagnostics />}
@@ -770,6 +798,9 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           pendingTouches.current.push({ seq, at: touchStarted });
         }
       }} /></div>}
+      <div className="online-connection-notice" role="status" aria-label="Estado de conexión del combate">
+        {connectionNotice && <span>{connectionNotice}</span>}
+      </div>
       {room.standings && <section className="online-results" aria-label="Posiciones">
         <h2>{room.mode === 'champion' ? ((room.championNext ?? 0) < (room.championSize ?? 0) ? 'Resultado del duelo' : 'Campeón') : room.mode === 'tournament' ? 'Resultados por equipos' : 'Posiciones'}</h2>
         {champion && <VictoryShowcase key={champion.id} fighter={champion} />}
@@ -811,10 +842,12 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
               disabled={disabled} aria-pressed={ownChoice === 'reselect'} onClick={() => vote('reselect')}>Cambiar personaje</button>
           </div>;
         })() : room.hostSlot === seat.slot && <button onClick={() => send({ type: 'lobby' })}>{room.mode === 'champion' && (room.championNext ?? 0) > 0 && (room.championNext ?? 0) < (room.championSize ?? 0) ? 'Siguiente duelo' : 'Volver a la sala'}</button>}
+        {savedDiagnostics}
       </section>}
     </div>
+    {recovering && !room.standings && savedDiagnostics && <div className="online-perf-reconnecting">{savedDiagnostics}</div>}
     <footer>
-      <span role="status">{status || (!showTouch && `J${seat.slot + 1} · WASD · J/K/L · C: definitiva`)}</span>
+      <span role="status">{!(playing && recovering) && (status || (!showTouch && `J${seat.slot + 1} · WASD · J/K/L · C: definitiva`))}</span>
       {reloadButton}
       <button data-gamepad-back onClick={leave}>Salir</button>
     </footer>
@@ -911,6 +944,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           </button>
         </section>
 
+        {savedDiagnostics}
         {(busy || status) && <p className={`console-modal-status ${status && !busy ? 'is-error' : ''}`} role="status">{busy ? 'Conectando con la sala…' : status} {reloadButton}</p>}
       </div>
     </section>
