@@ -39,3 +39,14 @@ test('losing a touch or rotating discards the pending command', () => {
   press.release(1, 40);
   expect(emit).not.toHaveBeenCalled();
 });
+
+test('does not arm a hold when the pointer ended before capture', () => {
+  const emit = vi.fn();
+  const press = createTagPress(emit);
+  expect(press.start(1, 100, () => { throw new DOMException('Contact ended', 'NotFoundError'); })).toBe(false);
+  expect(press.hold(1)).toBe(false);
+  expect(press.release(1, 170)).toBe(false);
+  expect(press.start(2, 200)).toBe(true);
+  expect(press.release(2, 250)).toBe(true);
+  expect(emit.mock.calls).toEqual([['assist']]);
+});

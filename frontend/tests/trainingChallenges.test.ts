@@ -42,6 +42,21 @@ describe('retos de entrenamiento', () => {
     }
   });
 
+  it('deja entrenar si el navegador niega acceder a localStorage', () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() { throw new DOMException('Storage is blocked', 'SecurityError'); },
+    });
+    try {
+      expect(loadChallengeProgress()).toEqual({});
+      expect(() => saveChallengeProgress({ bolivar: ['combo'] })).not.toThrow();
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+      else Reflect.deleteProperty(globalThis, 'localStorage');
+    }
+  });
+
   it('persiste progreso local y filtra datos inválidos y repetidos', () => {
     let saved = '';
     saveChallengeProgress({ bolivar: ['combo', 'combo'], outside: ['signature'] }, { setItem: (_, value) => { saved = value; } });

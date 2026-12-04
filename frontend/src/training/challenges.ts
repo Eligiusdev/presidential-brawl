@@ -30,9 +30,9 @@ export function scoreChallenge(run: ChallengeRun, event: {
 
 type Progress = Record<string, TrainingChallenge[]>;
 const storageKey = 'presidential_brawl_training_challenges_v1';
-export function loadChallengeProgress(storage: Pick<Storage, 'getItem'> = localStorage): Progress {
+export function loadChallengeProgress(storage?: Pick<Storage, 'getItem'>): Progress {
   try {
-    const data: unknown = JSON.parse(storage.getItem(storageKey) ?? '{}');
+    const data: unknown = JSON.parse((storage ?? localStorage).getItem(storageKey) ?? '{}');
     if (!data || typeof data !== 'object') return {};
     return Object.fromEntries(CHALLENGE_FIGHTERS.flatMap(id => {
       const entries = (data as Record<string, unknown>)[id];
@@ -43,6 +43,6 @@ export function loadChallengeProgress(storage: Pick<Storage, 'getItem'> = localS
   } catch { return {}; }
 }
 
-export function saveChallengeProgress(progress: Progress, storage: Pick<Storage, 'setItem'> = localStorage) {
-  try { storage.setItem(storageKey, JSON.stringify(progress)); } catch { /* private browsing / storage unavailable */ }
+export function saveChallengeProgress(progress: Progress, storage?: Pick<Storage, 'setItem'>) {
+  try { (storage ?? localStorage).setItem(storageKey, JSON.stringify(progress)); } catch { /* private browsing / storage unavailable */ }
 }

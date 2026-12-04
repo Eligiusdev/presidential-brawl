@@ -212,6 +212,7 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 		}
 
 		var slot int
+		var replaced *rooms.Client
 		if msg.Type == contract.CResume {
 			room.Mu().Lock()
 			slot = -1
@@ -232,15 +233,15 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 				failure(c, "RESUME", "Expiró el plazo para recuperar este puesto.")
 				return
 			}
-			prev := player.WS
+			replaced = player.WS
 			room.PostMatchVotes = [2]string{}
-			player.WS = nil
 			player.Input = nil
 			player.Pending = nil
-			room.Mu().Unlock()
-			if prev != nil && prev != c {
-				prev.Close(websocket.StatusCode(4001), "replaced")
-			}
+			// A new transport can request a checkpoint immediately; the old
+			// transport's cooldowns and subscriptions don't carry over.
+			player.RollbackStreamWS = nil
+			player.RollbackSyncAt = time.Time{}
+			player.RollbackCheckpointAt = time.Time{}
 		} else {
 			room.Mu().Lock()
 			slot = -1
@@ -264,10 +265,9 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 				ClientID: msg.ClientID, Name: cleanName(msg.Name)}
 			if player.Name == "" { player.Name = "Jugador" }
 			room.Players[slot] = player
-			room.Mu().Unlock()
 		}
 
-		room.Mu().Lock()
+		// Install the new transport while the selected seat is still locked.
 		player.WS = c
 		player.LeftAt = time.Time{}
 		room.Updated = time.Now()
@@ -280,6 +280,12 @@ func (s *Server) handleMessage(c *rooms.Client, msg contract.ClientMessage) {
 		room.Mu().Unlock()
 
 		s.Reg.BindClient(c, room, player, slot)
+		if replaced != nil && replaced != c {
+			// On a network switch the old peer may not read its close frame.
+			// Its handshake must not delay the new seat or room state.
+			replaced.Stop()
+			go replaced.Close(websocket.StatusCode(4001), "replaced")
+		}
 		_ = c.SendJSON(contract.SeatMessage{Type: "seat", Code: code, Slot: slot, Token: token, Seq: seq})
 		s.publish(room)
 		return

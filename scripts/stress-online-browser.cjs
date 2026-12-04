@@ -7,6 +7,8 @@ assert(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname), 'This stress
 const rows = [], count = Number(process.env.PB_BROWSER_RUNS || 10);
 const output = process.env.PB_BROWSER_REPORT || '/tmp/pb-online-browser.json';
 const disconnectCopy = process.env.PB_BROWSER_DISCONNECT_COPY === '1';
+const resumeOffline = process.env.PB_BROWSER_RESUME_OFFLINE === '1';
+assert(!(disconnectCopy && resumeOffline), 'Choose one connection test mode');
 const ms = (start) => +(performance.now() - start).toFixed(2);
 const mobile = { ...devices['Pixel 7'], viewport: { width: 844, height: 390 }, serviceWorkers: 'block' };
 const perfRow = async (page, label) => page.locator('.performance-panel > div').filter({ hasText: label })
@@ -27,6 +29,16 @@ async function play(browser, id) {
       match: { stocks: 1 }, controls: { touchMode: 'on', touchMovement: 'buttons' },
     })));
   }
+  if (resumeOffline) await guest.addInitScript(() => {
+    window.pbTestSockets = [];
+    window.WebSocket = new Proxy(window.WebSocket, {
+      construct(target, args, receiver) {
+        const ws = Reflect.construct(target, args, receiver);
+        window.pbTestSockets.push(ws);
+        return ws;
+      },
+    });
+  });
   const section = p => p.getByLabel('Selección en línea', { exact: true });
   const arena = p => p.getByRole('region', { name: 'Combate en línea', exact: true });
   try {
@@ -67,6 +79,39 @@ async function play(browser, id) {
       if ((await item.count()) > 0) row.perf[key] = await perfRow(guest, label);
     }
     assert.ok(row.perf.ack?.[2] > 0, 'Missing app-reported authoritative-input ack');
+    if (resumeOffline) {
+      row.stage = 'offline with reserved seat';
+      const notice = p => arena(p).getByRole('status', { name: 'Estado de conexión del combate', exact: true });
+      const wsCount = await guest.evaluate(() => window.pbTestSockets.length);
+      const offlineStart = performance.now();
+      await guestContext.setOffline(true);
+      await guest.waitForFunction(() => navigator.onLine === false);
+      // Closing a browser socket makes detection reproducible regardless of CDP's
+      // handling of WebSockets already open before offline emulation.
+      await guest.evaluate(() => window.pbTestSockets.at(-1)?.close());
+      // A hard cut need not reach the rival before the new socket resumes.
+      // The new transport must work even if the old connection is half-open.
+      await notice(guest).getByText('Intentando recuperar tu conexión…').waitFor();
+      await guest.waitForTimeout(1_250);
+      assert.equal(await guest.evaluate(() => window.pbTestSockets.length), wsCount, 'No socket retries while offline');
+      row.ms.offline = ms(offlineStart);
+      row.stage = 'restore same duel';
+      const restored = performance.now();
+      await guestContext.setOffline(false);
+      for (const p of pages) {
+        await notice(p).locator('span').waitFor({state:'hidden'});
+        await arena(p).getByLabel('Arena multijugador').waitFor();
+        assert.equal(await p.getByRole('region', { name: 'Posiciones', exact: true }).isVisible(), false);
+      }
+      row.ms.resume = ms(restored);
+      assert.equal(await guest.evaluate(() => window.pbTestSockets.length), wsCount + 1, 'One reconnect attempt on network restoration');
+      await arena(guest).getByRole('button', { name: 'Golpe normal', exact: true }).tap();
+      await confirm.waitFor();
+      row.stage = 'complete';
+      row.pass = row.errors.length === 0;
+      if (!row.pass) row.error = 'Client pageerror';
+      return;
+    }
     if (disconnectCopy) {
       row.stage = 'disconnect';
       t = performance.now();

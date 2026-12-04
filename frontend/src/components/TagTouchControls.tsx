@@ -50,15 +50,15 @@ function TagTouchButton({ slot, onAction, reserve }: { slot: 0 | 1; onAction: (a
     data-gesture={phase} style={{ '--tag-hold-duration': `${TAG_TOUCH_HOLD_MS}ms` } as CSSProperties}
     onContextMenu={event => event.preventDefault()}
     onPointerDown={event => {
-      if (reserve?.ko || event.button !== 0 || !press.start(event.pointerId, performance.now())) return;
-      event.preventDefault();
       const pointer = event.pointerId;
-      event.currentTarget.setPointerCapture(pointer);
+      if (reserve?.ko || event.button !== 0 ||
+          !press.start(pointer, event.timeStamp, () => event.currentTarget.setPointerCapture(pointer))) return;
+      event.preventDefault();
       setPhase('holding');
       timer.current = setTimeout(() => { if (press.hold(pointer)) setPhase('swap'); }, TAG_TOUCH_HOLD_MS);
     }}
     onPointerUp={event => {
-      if (!press.release(event.pointerId, performance.now())) return;
+      if (!press.release(event.pointerId, event.timeStamp)) return;
       clearTimeout(timer.current);
       setPhase('idle');
     }}

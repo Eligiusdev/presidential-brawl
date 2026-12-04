@@ -26,6 +26,7 @@ import { readOnlinePerformanceReport, type OnlineReportEnd, type OnlinePerforman
 import { OnlineDiagnostics } from './OnlineDiagnostics';
 import { SnapshotPlayback } from '../network/snapshotPlayback';
 import { RoomPing } from '../network/roomPing';
+import { scheduleRoomResume } from '../network/roomResume';
 import { shouldPublishOnlineHud } from '../network/onlineHudState';
 import { stageArt } from '../engine/stageAtmosphere';
 import { roomInviteUrl, roomSocketUrl, type OnlineIntent } from '../network/roomClient';
@@ -128,7 +129,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const [showTechniques, setShowTechniques] = useState(false);
   const jumpSequence = useRef(-1);
   const lastSentInput = useRef<SentInput | null>(null);
-  const reconnect = useRef<number | undefined>(undefined);
+  const reconnect = useRef<(() => void) | undefined>(undefined);
   const canvas = useRef<HTMLCanvasElement>(null);
   const samples = useRef<Samples | null>(null);
   const [playback] = useState(() => new SnapshotPlayback());
@@ -198,7 +199,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
 
   enter.current = request => {
     sound.init();
-    clearTimeout(reconnect.current);
+    reconnect.current?.();
+    reconnect.current = undefined;
     const manual = request.type === 'create' || request.type === 'join';
     if (manual) {
       retryUntil.current = 0;
@@ -257,7 +259,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
       if (document.hidden) { lastReply = performance.now(); return; }
       const now = performance.now();
       const timeout = currentSeat.current ? 7000 : 30000;
-      if (now - lastReply > timeout) {
+      if ((request.type === 'resume' && retryUntil.current > 0 && Date.now() >= retryUntil.current) || now - lastReply > timeout) {
         disconnected(4000, 'connection timeout');
         ws.close(4000, 'connection timeout');
       }
@@ -465,26 +467,37 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
         if (now < retryUntil.current) {
           setRecovering(true);
           setStatus('Conexión interrumpida. Intentando recuperar tu puesto…');
-          reconnect.current = window.setTimeout(() => enter.current({ type: 'resume', code: saved.code, token: saved.token }), 750);
+          reconnect.current = scheduleRoomResume(retryUntil.current,
+            () => enter.current({ type: 'resume', code: saved.code, token: saved.token }),
+            () => {
+              reconnect.current = undefined;
+              if (!socket.current && currentSeat.current === saved) finishDisconnect();
+            });
           return;
         }
       }
-      currentSeat.current = null;
-      retryUntil.current = 0;
-      if (closeCode !== 4001) saveSeat(null);
-      setRecovering(false);
-      setSeat(null);
-      setRoom(null);
-      samples.current = null;
-      playback.reset();
-      setStatus(closeCode === 4003 ? (reason === 'ban' ? 'Fuiste vetado de esta sala.' : 'El anfitrión te expulsó de la sala.') : closeCode === 4001 ? 'El puesto se abrió en otra conexión.' : saved
-        ? 'No se pudo recuperar tu puesto. Puedes volver a intentar con el código.'
-        : 'No se pudo conectar con el servidor de salas.');
+      finishDisconnect();
+
+      function finishDisconnect() {
+        currentSeat.current = null;
+        retryUntil.current = 0;
+        if (closeCode !== 4001) saveSeat(null);
+        setRecovering(false);
+        setSeat(null);
+        setRoom(null);
+        setSnapshot(null);
+        samples.current = null;
+        playback.reset();
+        setStatus(closeCode === 4003 ? (reason === 'ban' ? 'Fuiste vetado de esta sala.' : 'El anfitrión te expulsó de la sala.') : closeCode === 4001 ? 'El puesto se abrió en otra conexión.' : saved
+          ? 'No se pudo recuperar tu puesto. Puedes volver a intentar con el código.'
+          : 'No se pudo conectar con el servidor de salas.');
+      }
     }
     ws.onclose = event => disconnected(event.code, event.reason);
   };
   useEffect(() => () => {
-    clearTimeout(reconnect.current);
+    reconnect.current?.();
+    reconnect.current = undefined;
     const ws = socket.current;
     socket.current = null;
     ws?.close();
@@ -512,7 +525,8 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function leave() {
-    clearTimeout(reconnect.current);
+    reconnect.current?.();
+    reconnect.current = undefined;
     clearInput();
     send({ type: 'leave' });
     const ws = socket.current;

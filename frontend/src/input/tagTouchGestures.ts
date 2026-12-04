@@ -8,8 +8,13 @@ export type TagTouchAction = typeof TAG_TOUCH_ACTIONS[number]['assist' | 'swap']
 export function createTagPress(emit: (action: 'assist' | 'swap') => void) {
   let press: { pointer: number; start: number; swapped: boolean } | undefined;
   return {
-    start(pointer: number, now: number) {
+    start(pointer: number, now: number, capture?: () => void) {
       if (press) return false;
+      try { capture?.(); } catch (error) {
+        // The contact may already have ended while pointerdown was queued.
+        if (error instanceof DOMException && error.name === 'NotFoundError') return false;
+        throw error;
+      }
       press = { pointer, start: now, swapped: false };
       return true;
     },
