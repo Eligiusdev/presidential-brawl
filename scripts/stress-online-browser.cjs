@@ -72,8 +72,14 @@ async function play(browser, id) {
       t = performance.now();
       await hostContext.close();
       const results = guest.getByRole('region', { name: 'Posiciones', exact: true });
+      const notice = arena(guest).getByRole('status', { name: 'Estado de conexión del combate', exact: true })
+        .getByText('Tu rival perdió la conexión. Puede volver a la partida.', { exact: true });
+      await notice.waitFor({ timeout: 10_000 });
+      row.ms.disconnectNotice = ms(t);
+      assert.equal(await results.isVisible(), false, 'Connection notice must precede standings');
       await results.waitFor({ timeout: 30_000 });
       row.ms.disconnect = ms(t);
+      assert.equal(await notice.isVisible(), false, 'Connection notice must clear when standings appear');
       const copy = results.getByRole('button', { name: 'Copiar resumen del duelo', exact: true });
       await guestContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
       row.stage = 'copy after disconnect';

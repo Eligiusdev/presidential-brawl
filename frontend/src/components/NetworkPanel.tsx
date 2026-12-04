@@ -771,6 +771,10 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
   const localFighter = snapshot?.players.find(player => player.slot === seat?.slot);
   const groupArena = (snapshot?.players.length ?? (room?.mode === 'champion' ? 2 : room?.maxPlayers ?? 2)) > 2;
   const cleanOnline = (config.video.onlineGraphics ?? 'auto') !== 'arcade';
+  const rivalDisconnected = room?.maxPlayers === 2 && seat != null &&
+    room.players.some(player => player != null && player.slot !== seat.slot && !player.connected);
+  const connectionNotice = !playing ? '' : recovering ? 'Intentando recuperar tu conexión…'
+    : rivalDisconnected ? 'Tu rival perdió la conexión. Puede volver a la partida.' : '';
   if (room && seat) return <section data-gamepad-online data-gamepad-playing={playing || undefined} className={`online-screen online-match apex-frame apex-frame-combat ${cleanOnline ? '' : crtClass}`} aria-label="Combate en línea">
     <OnlineMatchHUD snap={snapshot} room={room} localSlot={seat.slot} pingMs={pingMs} />
     {performanceMetricsEnabled && playing && <OnlineDiagnostics />}
@@ -794,6 +798,9 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
           pendingTouches.current.push({ seq, at: touchStarted });
         }
       }} /></div>}
+      <div className="online-connection-notice" role="status" aria-label="Estado de conexión del combate">
+        {connectionNotice && <span>{connectionNotice}</span>}
+      </div>
       {room.standings && <section className="online-results" aria-label="Posiciones">
         <h2>{room.mode === 'champion' ? ((room.championNext ?? 0) < (room.championSize ?? 0) ? 'Resultado del duelo' : 'Campeón') : room.mode === 'tournament' ? 'Resultados por equipos' : 'Posiciones'}</h2>
         {champion && <VictoryShowcase key={champion.id} fighter={champion} />}
@@ -840,7 +847,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     </div>
     {recovering && !room.standings && savedDiagnostics && <div className="online-perf-reconnecting">{savedDiagnostics}</div>}
     <footer>
-      <span role="status">{status || (!showTouch && `J${seat.slot + 1} · WASD · J/K/L · C: definitiva`)}</span>
+      <span role="status">{!(playing && recovering) && (status || (!showTouch && `J${seat.slot + 1} · WASD · J/K/L · C: definitiva`))}</span>
       {reloadButton}
       <button data-gamepad-back onClick={leave}>Salir</button>
     </footer>
