@@ -19,6 +19,7 @@ export default defineConfig(() => {
           const artRevision = createHash('sha256')
             .update(fs.readFileSync(path.resolve(import.meta.dirname, 'public', backdrop))).digest('hex').slice(0, 12);
           const code = Object.keys(output).filter(file => /\.(?:js|css)$/.test(file)).sort();
+          const fonts = Object.keys(output).filter(file => /\.woff2$/.test(file)).sort();
           const version = process.env.VITE_WASM_VERSION ??
             createHash('sha256').update(code.join('\n')).update(worker).digest('hex').slice(0, 16);
           this.emitFile({
@@ -34,7 +35,7 @@ export default defineConfig(() => {
               version,
               files: ['index.html', 'launch.html', 'manifest.json', 'app-icon-192.png', 'app-icon-512.png',
                  'apple-touch-icon.png',
-                'sim/wasm_exec.js' + wasm, 'sim/sim.wasm' + wasm, ...code],
+                'sim/wasm_exec.js' + wasm, 'sim/sim.wasm' + wasm, ...code, ...fonts],
               optionalArt: [`${backdrop}?art=${artRevision}`],
             }),
           });
@@ -83,6 +84,10 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      // Keep small Unicode subsets lazy rather than embedding them in the main CSS.
+      assetsInlineLimit: filePath => filePath.endsWith('.woff2') ? false : undefined,
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
