@@ -45,6 +45,23 @@ duración del puntero y tiempos de entrega del navegador, y probar
 toque corto durante un cuadro caro en Android físico antes de decidir
 si conviene separar los botones o cambiar la clasificación del gesto.
 
+## Aviso de reconexión
+
+La [rama de aviso](https://github.com/Eligiusdev/presidential-brawl/tree/mejora/aviso-reconexion)
+(`15abfe4`) informa durante el combate cuando el servidor detecta que el
+rival se desconectó o cuando el cliente está recuperando su conexión. No
+captura toques ni cambia la ventana de reconexión, las reglas o el protocolo.
+
+- **2/2 cierres controlados:** aviso a 1,81 y 3,45 s desde el inicio del
+  cierre del navegador rival; Posiciones a 25,87 y 25,49 s. El aviso se
+  retiró al terminar el duelo y el resumen pudo copiarse.
+- **1/1 corte recuperable:** ambos avisos se retiraron al reanudar sin salir
+  de la arena. El build y la validación TypeScript pasaron.
+
+Son ensayos locales de navegador, no mediciones en red celular. El aviso
+no demuestra la causa de los tirones. Una segunda corrida completa en esta
+rama se interrumpió por reinicio del entorno; no cuenta como aprobada.
+
 ## Otras entregas y decisión
 
 - [Fuentes autoalojadas](https://github.com/Eligiusdev/presidential-brawl/tree/experiment/fuentes-locales)
