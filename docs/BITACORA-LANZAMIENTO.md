@@ -56,3 +56,13 @@ candidato; p95 del tick observado 0,127 ms y 0,023 ms, no RTT del jugador.
 Fuentes para el calendario: [API de destino](https://support.google.com/googleplay/android-developer/answer/11926878?hl=es),
 [pruebas para cuentas nuevas](https://support.google.com/googleplay/android-developer/answer/14151465?hl=es),
 [contenido de la aplicación](https://support.google.com/googleplay/android-developer/answer/9859455?hl=es).
+
+## Segunda verificación nocturna del candidato
+
+- [Certificación nocturna](CERTIFICACION-NOCTURNA-APEX.md): 99/100
+  escenarios de 3v3 local, 100/100 online de dos jugadores y 2/2
+  copias tras cierre del rival. El fallo táctil se mantuvo en el lote
+  aunque pasó aislado. No se desplegó.
+- [Privacidad y evidencias para Play](PRIVACIDAD-VERIFICACION-PLAY.md):
+  inventario verificado en código y campos que aún requieren información
+  de los proveedores y del responsable.
