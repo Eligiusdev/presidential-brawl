@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Presidential Brawl</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://eligiusdev.github.io\"}}]</string>
+    <color name="pbrawl_background">#0B0E17</color>
+    <style name="PBrawlLauncher" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pbrawl_background</item>
+        <item name="android:statusBarColor">@color/pbrawl_background</item>
+        <item name="android:navigationBarColor">@color/pbrawl_background</item>
+    </style>
+</resources>

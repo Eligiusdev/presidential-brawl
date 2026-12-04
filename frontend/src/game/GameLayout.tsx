@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useGame } from './GameContext';
+import { isStaticCoverPath } from './staticCoverPath';
 import { PerformancePanel } from '../components/PerformancePanel';
 import { LandscapePrompt } from '../components/LandscapePrompt';
 import { NetworkPanel } from '../components/NetworkPanel';
@@ -12,20 +13,22 @@ export function GameLayout() {
   const g = useGame();
   const [onlineVisible, setOnlineVisible] = useState(false);
   const { screen, config, netOpenSignal, onlineIntent, clearOnlineIntent, onlineActive, loadingArt, canvasRef, arenaBackdropRef, appRef, crtClass } = g;
-  const isConfig = useLocation().pathname.replace(/\/+$/, '') === '/config';
-  const menuFrame = ['TITLE', 'SELECT', 'CUSTOMIZE'].includes(screen) || isConfig;
-  const combatFrame = ['PLAYING', 'PAUSED', 'REPLAY'].includes(screen) && !isConfig;
+  const { pathname } = useLocation();
+  const isConfig = pathname.replace(/\/+$/, '') === '/config';
+  const staticCover = isStaticCoverPath(pathname);
+  const menuFrame = ['TITLE', 'SELECT', 'CUSTOMIZE'].includes(screen) || isConfig || staticCover;
+  const combatFrame = ['PLAYING', 'PAUSED', 'REPLAY'].includes(screen) && !isConfig && !staticCover;
   return (
     <main ref={appRef} className="apex-app">
-      {loadingArt && <div className="match-art-status" role="status">Preparando luchadores…</div>}
+      {loadingArt && !staticCover && <div className="match-art-status" role="status">Preparando luchadores…</div>}
       {performanceMetricsEnabled && (!onlineVisible || performanceDetailsEnabled) && <PerformancePanel />}
       <LandscapePrompt />
       <NetworkPanel config={config} openSignal={netOpenSignal} crtClass={crtClass} intent={onlineIntent} onIntentHandled={clearOnlineIntent} onOpenConfig={() => g.setConfigOpen(true)} onActive={active => { onlineActive.current = active; setOnlineVisible(active); }} />
-      <div className={`apex-frame ${menuFrame ? 'apex-frame-menu' : ''} ${combatFrame ? 'apex-frame-combat' : ''} ${crtClass}`}>
+      <div className={`apex-frame ${menuFrame ? 'apex-frame-menu' : ''} ${combatFrame ? 'apex-frame-combat' : ''} ${crtClass}`} data-static-cover={staticCover || undefined}>
         <div ref={arenaBackdropRef} className="apex-arena-backdrop" aria-hidden="true" />
         <canvas ref={canvasRef} width={960} height={540} className="apex-arena pixel-canvas block h-full w-full object-contain" />
         <Outlet />
-        {!isConfig && <GameHUD
+        {!isConfig && !staticCover && <GameHUD
           roster={g.roster} screen={screen} mode={g.mode} hud={g.hud} config={config}
           campaign={g.campaign} summary={g.summary} lastReplay={g.lastReplay}
           replayFrame={g.replayFrame} replayPaused={g.replayPaused} replaySpeed={g.replaySpeed} replayEnded={g.replayEnded}

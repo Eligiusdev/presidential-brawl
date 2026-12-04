@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application'
+}
+
+def webOrigin = 'https://eligiusdev.github.io'
+def startUrl = webOrigin + '/presidential-brawl/launch.html'
+
+android {
+    namespace 'com.eligiusdev.presidentialbrawl'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId 'com.eligiusdev.presidentialbrawl'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+        resValue 'string', 'launch_url', startUrl
+    }
+
+    // Intentionally no release signing in this repository. Play upload signing
+    // is performed separately by the owner, never with the debug key.
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
