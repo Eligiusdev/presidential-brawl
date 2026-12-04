@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/presidential-brawl/server/contract"
 )
 
 const snapshotWriteTimeout = time.Second
@@ -27,6 +28,7 @@ type Client struct {
 	snapshots        chan snapshotFrame
 	confirmations    chan snapshotFrame
 	rollbackStreams  chan snapshotFrame
+	terminalStates   chan snapshotFrame
 	stopped          chan struct{}
 	stopOnce         sync.Once
 }
@@ -37,6 +39,7 @@ func NewClient(conn *websocket.Conn) *Client {
 		snapshots:       make(chan snapshotFrame, 1),
 		confirmations:   make(chan snapshotFrame, 1),
 		rollbackStreams: make(chan snapshotFrame, 1),
+		terminalStates:  make(chan snapshotFrame, 1),
 		stopped:         make(chan struct{}),
 	}
 	go c.writeSnapshots()
@@ -50,6 +53,16 @@ func (c *Client) Conn() *websocket.Conn { return c.conn }
 
 func (c *Client) QueueSnapshot(kind websocket.MessageType, data []byte) {
 	c.queueLatest(c.snapshots, snapshotFrame{kind: kind, data: data})
+}
+
+// QueueTerminalState sends the final standings without blocking the shared
+// simulation ticker. Unlike snapshots and rollback tails, it has a dedicated
+// slot and does not expire while waiting for an in-flight write.
+func (c *Client) QueueTerminalState(state contract.RoomState) {
+	data, err := json.Marshal(state)
+	if err == nil {
+		c.queueLatest(c.terminalStates, snapshotFrame{kind: websocket.MessageText, data: data})
+	}
 }
 
 func (c *Client) queueLatest(queue chan snapshotFrame, frame snapshotFrame) {
@@ -90,6 +103,7 @@ func (c *Client) writeSnapshots() {
 			case <-c.stopped:
 				return
 			case frame = <-c.confirmations:
+			case frame = <-c.terminalStates:
 			case frame = <-c.rollbackStreams:
 			case frame = <-c.snapshots:
 			}

@@ -6,6 +6,7 @@ const base = new URL(process.env.PB_ONLINE_URL || 'http://127.0.0.1:18625/');
 assert(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname), 'This stress harness is loopback-only.');
 const rows = [], count = Number(process.env.PB_BROWSER_RUNS || 10);
 const output = process.env.PB_BROWSER_REPORT || '/tmp/pb-online-browser.json';
+const disconnectCopy = process.env.PB_BROWSER_DISCONNECT_COPY === '1';
 const ms = (start) => +(performance.now() - start).toFixed(2);
 const mobile = { ...devices['Pixel 7'], viewport: { width: 844, height: 390 }, serviceWorkers: 'block' };
 const perfRow = async (page, label) => page.locator('.performance-panel > div').filter({ hasText: label })
@@ -66,6 +67,29 @@ async function play(browser, id) {
       if ((await item.count()) > 0) row.perf[key] = await perfRow(guest, label);
     }
     assert.ok(row.perf.ack?.[2] > 0, 'Missing app-reported authoritative-input ack');
+    if (disconnectCopy) {
+      row.stage = 'disconnect';
+      t = performance.now();
+      await hostContext.close();
+      const results = guest.getByRole('region', { name: 'Posiciones', exact: true });
+      await results.waitFor({ timeout: 30_000 });
+      row.ms.disconnect = ms(t);
+      const copy = results.getByRole('button', { name: 'Copiar resumen del duelo', exact: true });
+      await guestContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.origin });
+      row.stage = 'copy after disconnect';
+      await copy.click();
+      await guest.getByText('Resumen copiado', { exact: true }).waitFor();
+      const pasted = await guest.evaluate(() => navigator.clipboard.readText());
+      const summary = JSON.parse(pasted);
+      assert.equal(summary.end, 'disconnected');
+      assert.ok(summary.samples.touchToServerConfirmationMs, 'Server ACK sample disappeared on disconnect');
+      assert.ok(summary.samples.frameIntervalMs, 'Frame timing sample disappeared on disconnect');
+      row.copiedKeys = Object.keys(summary.samples);
+      row.stage = 'complete';
+      row.pass = row.errors.length === 0;
+      if (!row.pass) row.error = 'Client pageerror';
+      return;
+    }
     row.stage = 'finish';
     await host.bringToFront();
     await host.evaluate(() => document.activeElement?.blur());
