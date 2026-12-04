@@ -2,7 +2,6 @@ package realtime
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"sync"
 	"time"
@@ -164,11 +163,9 @@ func tickRooms(reg *rooms.Registry, elapsed float64) {
 			}
 		}
 		if recordInputs && len(streamClients) != 0 && room.Match.Frame/2 > beforeFrame/2 {
-			if reply := room.RollbackStreamLocked(); len(reply.Inputs) != 0 {
-				if data, err := json.Marshal(reply); err == nil {
-					for _, client := range streamClients {
-						client.QueueRollbackStream(data)
-					}
+			if data, err := room.EncodeRollbackStreamLocked(); err == nil && len(data) != 0 {
+				for _, client := range streamClients {
+					client.QueueRollbackStream(data)
 				}
 			}
 		}

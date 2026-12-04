@@ -36,30 +36,64 @@ type RollbackSync struct {
 const confirmedHistorySize = 32
 const streamedHistorySize = 6
 
-// RollbackStreamLocked returns the same short overlapping tail for all
-// subscribed sockets. A replaced/dropped packet is recoverable from the next
-// tail; larger gaps are filled by the existing request/checkpoint path.
-func (r *Room) RollbackStreamLocked() RollbackSync {
+// EncodeRollbackStreamLocked returns the same overlapping tail for all
+// subscribed sockets. A replaced packet is recoverable from the next tail.
+// Only confirmed input frames are memoized, never mutable simulation state.
+// The caller holds the room lock; every returned packet owns its bytes.
+func (r *Room) EncodeRollbackStreamLocked() ([]byte, error) {
 	frame := r.Match.Frame
-	reply := r.rollbackReplyLocked()
+	var tail [streamedHistorySize][]byte
+	n, size := 0, 0
 	for f := max(1, frame-streamedHistorySize+1); f <= frame; f++ {
-		entry := r.rollback.frames[f%confirmedHistorySize]
+		index := f % confirmedHistorySize
+		entry := &r.rollback.frames[index]
 		if entry.Frame != f {
-			reply.Inputs = reply.Inputs[:0]
+			n, size = 0, 0
 			continue
 		}
-		reply.Inputs = append(reply.Inputs, entry)
+		cached := r.rollback.encodedFrames[index]
+		if cached == nil {
+			var err error
+			cached, err = json.Marshal(entry)
+			if err != nil {
+				return nil, err
+			}
+			r.rollback.encodedFrames[index] = cached
+		}
+		tail[n] = cached
+		n++
+		size += len(cached)
 	}
+	if n == 0 {
+		return nil, nil
+	}
+	reply := r.rollbackReplyLocked()
 	reply.Stream = true
-	return reply
+	header, err := json.Marshal(reply)
+	if err != nil {
+		return nil, err
+	}
+	// The header is a JSON object. Each array element was already encoded
+	// by encoding/json, so no user-controlled string is appended raw.
+	packet := make([]byte, 0, len(header)+len(`,"inputs":[]`)+size+n)
+	packet = append(packet, header[:len(header)-1]...)
+	packet = append(packet, `,"inputs":[`...)
+	for i, data := range tail[:n] {
+		if i != 0 {
+			packet = append(packet, ',')
+		}
+		packet = append(packet, data...)
+	}
+	return append(packet, ']', '}'), nil
 }
 
 type rollbackHistory struct {
-	match        *sim.Match
-	id           int
-	frames       [confirmedHistorySize]ConfirmedFrame
-	activeUntil  time.Time
-	checkpointAt time.Time
+	match         *sim.Match
+	id            int
+	frames        [confirmedHistorySize]ConfirmedFrame
+	encodedFrames [confirmedHistorySize][]byte
+	activeUntil   time.Time
+	checkpointAt  time.Time
 }
 
 // Caller holds the room lock.
@@ -84,7 +118,9 @@ func (r *Room) RecordConfirmedLocked(inputs [][]string, sequences []int) {
 	for slot, held := range inputs {
 		slots[slot] = EffectiveInput{Seq: sequences[slot], Held: slices.Clone(held)}
 	}
-	r.rollback.frames[frame%confirmedHistorySize] = ConfirmedFrame{Frame: frame, Slots: slots}
+	index := frame % confirmedHistorySize
+	r.rollback.frames[index] = ConfirmedFrame{Frame: frame, Slots: slots}
+	r.rollback.encodedFrames[index] = nil
 }
 
 func (r *Room) rollbackReplyLocked() RollbackSync {
