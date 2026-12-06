@@ -1,5 +1,7 @@
 # Prueba de combate en dos teléfonos
 
+**Antes de medir:** verifica la versión de Pages en [pwa-shell.json](https://eligiusdev.github.io/presidential-brawl/pwa-shell.json) (campo `version`) y la del servidor en [Render /health](https://presidential-brawl-api.onrender.com/health) (campo `revision`). Anota ambas en el registro de prueba. Un `status: "ok"` sin `revision` no identifica la versión ni indica una caída. Cuando el despliegue se planificó sobre el mismo commit en ambos hosts, espera a que coincidan. Si no aparece el campo en Render, verifica el commit activo en su panel antes de atribuir las métricas a una versión.
+
 1. Abrir el mismo despliegue en ambos teléfonos agregando `?perf=1&perfDetail=1` a la dirección. Abrir una sala privada **Versus de 2** y compartir su código. Usar el código desde la pantalla online del segundo teléfono para conservar el diagnóstico.
 2. Jugar 3 rondas con Wi‑Fi en ambos equipos; luego jugar 3 con el teléfono 2 en datos móviles. Mantener escenario, luchadores y ajustes gráficos. Anotar teléfono, tipo de red y si hubo tirones. Probar revancha directa y cambiar luchador sin salir de la sala.
 3. En cada ronda dejar que carguen escena y luchadores. **Reiniciar medición**, jugar y hacer 10 toques separados de L en reposo (sin otras teclas, fuera de alcance del rival para que no interrumpa). Después de la última muestra, pulsar **Copiar resumen** en cada teléfono antes de iniciar otra ronda.

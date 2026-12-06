@@ -12,11 +12,20 @@ import (
 	"github.com/presidential-brawl/server/internal/ws"
 )
 
-func RegisterRoutes(mux *http.ServeMux, wsSrv *ws.Server) {
+type healthResponse struct {
+	Status          string `json:"status"`
+	Rooms           string `json:"rooms"`
+	RoomProtocol    int    `json:"roomProtocol"`
+	MoveBookVersion int    `json:"moveBookVersion"`
+	Revision        string `json:"revision,omitempty"`
+}
+
+func RegisterRoutes(mux *http.ServeMux, wsSrv *ws.Server, revision string) {
+	health := healthResponse{"ok", "state-ws", contract.Protocol, sim.Data().MoveBookVersion, revision}
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		fmt.Fprintf(w, `{"status":"ok","rooms":"state-ws","roomProtocol":%d,"moveBookVersion":%d}`, contract.Protocol, sim.Data().MoveBookVersion)
+		_ = json.NewEncoder(w).Encode(health)
 	})
 	mux.HandleFunc("/api/rooms", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

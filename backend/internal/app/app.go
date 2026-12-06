@@ -37,7 +37,7 @@ func Run(cfg config.Config) error {
 	}
 
 	mux := http.NewServeMux()
-	httpapi.RegisterRoutes(mux, wsSrv)
+	httpapi.RegisterRoutes(mux, wsSrv, cfg.Revision)
 
 	httpServer := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", cfg.Port), Handler: mux}
 	stopTicker := realtime.StartTicker(reg)

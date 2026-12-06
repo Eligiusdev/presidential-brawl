@@ -10,6 +10,7 @@ type Config struct {
 	Port           int
 	AllowedOrigins map[string]bool
 	IsRender       bool
+	Revision       string
 }
 
 func Load(args []string) Config {
@@ -31,5 +32,22 @@ func Load(args []string) Config {
 			origins[o] = true
 		}
 	}
-	return Config{Port: port, AllowedOrigins: origins, IsRender: os.Getenv("RENDER") != ""}
+	cfg := Config{Port: port, AllowedOrigins: origins, IsRender: os.Getenv("RENDER") != ""}
+	if cfg.IsRender {
+		cfg.Revision = publicRevision(os.Getenv("RENDER_GIT_COMMIT"))
+	}
+	return cfg
+}
+
+// Publish only a Git object ID, never an arbitrary environment value.
+func publicRevision(value string) string {
+	if len(value) != 40 && len(value) != 64 {
+		return ""
+	}
+	for _, c := range value {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return ""
+		}
+	}
+	return value
 }
