@@ -22,20 +22,32 @@ function peer(url: string, profile: Profile, seed: number) {
   const socket = new WebSocket(url);
   const inbox: Message[] = [];
   let wake: (() => void) | undefined;
-  let inDue = 0, outDue = 0, order = seed + 1;
+  let order = seed + 1;
   let closed = false;
   let seq = 0;
-  const timers = new Set<ReturnType<typeof setTimeout>>();
+  type Lane = {
+    queue: { due: number; deliver: () => void }[];
+    timer?: ReturnType<typeof setTimeout>;
+  };
+  const lanes: Record<'in' | 'out', Lane> = { in: { queue: [] }, out: { queue: [] } };
+  const drain = (lane: Lane) => {
+    lane.timer = undefined;
+    while (!closed && lane.queue[0]?.due <= performance.now()) {
+      lane.queue.shift()!.deliver();
+    }
+    if (!closed && lane.queue.length) {
+      lane.timer = setTimeout(() => drain(lane), Math.max(1, Math.ceil(lane.queue[0].due - performance.now())));
+    }
+  };
   const schedule = (direction: 'in' | 'out', deliver: () => void) => {
-    const base = profile === 'delay' ? 30 : profile === 'jitter' ? 55 + ((order++ * 17) % 31) - 15 : 0;
-    if (!base) { deliver(); return; }
-    // Ordered, reliable TCP-style application delay, not dropped WebSocket messages.
-    const now = performance.now();
-    const due = Math.max(now + base, (direction === 'in' ? inDue : outDue) + 0.1);
-    if (direction === 'in') inDue = due;
-    else outDue = due;
-    const timer = setTimeout(() => { timers.delete(timer); if (!closed) deliver(); }, due - now);
-    timers.add(timer);
+    const delay = profile === 'delay' ? 30 : profile === 'jitter' ? 55 + ((order++ * 17) % 31) - 15 : 0;
+    if (!delay) { deliver(); return; }
+    // A FIFO per direction models TCP ordering even when nearby timer
+    // deadlines coalesce. Separate timers per packet can invert select/ready.
+    const lane = lanes[direction];
+    const due = Math.max(performance.now() + delay, lane.queue.at(-1)?.due ?? 0);
+    lane.queue.push({ due, deliver });
+    if (lane.timer === undefined) drain(lane);
   };
   socket.on('message', (bytes, binary) => {
     const buffer = bytes as Buffer;
@@ -74,7 +86,11 @@ function peer(url: string, profile: Profile, seed: number) {
   }
   const input = (...actions: PlayerAction[]) => { const id = ++seq; send(encodeBinaryInput(id, new Set(actions))!); return id; };
   return { socket, opened, send, next, input, seedSeq: (seqBase: number) => { seq = seqBase; },
-    terminate() { closed = true; for (const timer of timers) clearTimeout(timer); timers.clear(); socket.terminate(); } };
+    terminate() {
+      closed = true;
+      for (const lane of Object.values(lanes)) { clearTimeout(lane.timer); lane.queue.length = 0; }
+      socket.terminate();
+    } };
 }
 
 async function measure<T>(row: Row, key: string, fn: () => Promise<T>) {
