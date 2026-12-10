@@ -509,9 +509,11 @@ func (m *Match) advanceAttack(f *Fighter) {
 			Direction: dir, Weapon: f.D.WeaponType})
 		for _, o := range m.Fighters {
 			if o == f || o.Dead > 0 || o.Stocks <= 0 { continue }
+			// Reject distant fighters before building their hit key.
+			if !overlaps(rect, o.Rect()) { continue }
 			k := key
 			if m.Capacity > 2 { k = fmt.Sprintf("%s:%d", key, o.Slot) }
-			if a.Hits[k] || !overlaps(rect, o.Rect()) { continue }
+			if a.Hits[k] { continue }
 			boost := 1.0
 			if f.Wpn > 0 && f.WeaponKind == "case" && sp.K == "l" { boost = 1.35 }
 			ds := damageSpec{Dmg: (p.Dmg) * boost, BK: p.BK, KS: p.KS, Ang: p.Ang,
@@ -555,13 +557,20 @@ func (m *Match) resolveIndividualStrikes() {
 			if ds.BK == 0 { ds.BK = 3 }
 			if ds.KS == 0 { ds.KS = .12 }
 			if ds.Ang == 0 { ds.Ang = -30 }
+			var phaseContact *Rect
 			for _, o := range m.Fighters {
 				if o == f || o.Dead > 0 || o.Stocks <= 0 { continue }
-				key := fmt.Sprintf("%d", idx)
-				if m.Capacity > 2 { key = fmt.Sprintf("%d:%d", idx, o.Slot) }
-				if a.Hits[key] { continue }
 				if !overlaps(box, o.Rect()) { continue }
-				target := &box
+				var key string
+				if m.Capacity > 2 { key = fmt.Sprintf("%d:%d", idx, o.Slot) } else { key = fmt.Sprintf("%d", idx) }
+				if a.Hits[key] { continue }
+				// Keep the contact rectangle as computed, even if earlier hits
+				// change the fighter before this queued hit resolves.
+				if phaseContact == nil {
+					phaseContact = new(Rect)
+					*phaseContact = box
+				}
+				target := phaseContact
 				a2 := a
 				o2 := o
 				pending = append(pending, hit{fn: func() {
