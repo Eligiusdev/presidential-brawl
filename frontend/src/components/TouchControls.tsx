@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crown, Crosshair, RotateCcw, Swords, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { sound } from '../audio/soundEngine';
-import type { PlayerAction, TouchPlacement } from '../types/game';
-import { dpadPlacementStyle } from '../input/touchDpadLayout';
+import type { PlayerAction, TouchButtonLayout, TouchEditTarget, TouchPlacement } from '../types/game';
+import { dpadPlacementStyle, touchButtonStyle } from '../input/touchDpadLayout';
 
-const actions = [
+export const touchAttackButtons = [
   { action: 'light', label: 'Golpe normal', Icon: Swords },
   { action: 'medium', label: 'Ataque medio', Icon: Swords },
   { action: 'special', label: 'Pulso / Atrás: reflejo', Icon: Zap },
@@ -43,7 +43,7 @@ export function touchStickActions(dx: number, dy: number, active: ReadonlySet<Pl
   };
 }
 
-export function TouchControls({ onAction, ultReady = false, hasGun = true, inline = false, scale = 1, layout, joystick, dpad, movement = 'buttons', techniques = false }: {
+export function TouchControls({ onAction, ultReady = false, hasGun = true, inline = false, scale = 1, layout, joystick, dpad, movement = 'buttons', techniques = false, placements, edit }: {
   onAction: (action: PlayerAction, active: boolean) => void;
   ultReady?: boolean;
   hasGun?: boolean;
@@ -53,6 +53,8 @@ export function TouchControls({ onAction, ultReady = false, hasGun = true, inlin
   layout?: TouchLayout;
   joystick?: TouchJoystick;
   dpad?: TouchPlacement;
+  placements?: TouchButtonLayout;
+  edit?: { selected: TouchEditTarget; grab: (event: PointerEvent<HTMLElement>, target: TouchEditTarget) => void; select: (target: TouchEditTarget) => void };
   movement?: 'buttons' | 'joystick';
 }) {
   const callback = useRef(onAction);
@@ -184,41 +186,55 @@ export function TouchControls({ onAction, ultReady = false, hasGun = true, inlin
     height: `calc(clamp(102px, 25dvh, 166px) * ${joystick.scale ?? 1})`,
   } : undefined;
 
-  return <div className={`touch-deck touch-deck-${movement} ${inline ? 'touch-deck-inline' : ''} ${techniques ? 'touch-deck-techniques' : ''}`} aria-label="Controles táctiles" style={{ ['--touch-scale' as any]: scale }}>
-    {movement === 'buttons' ? <div className={`touch-dpad ${dpad ? 'touch-dpad-custom' : ''}`} style={dpadPlacementStyle(dpad)} role="group" aria-label="Movimiento">
-      {directionButtons.map(([action, label, Icon]) => (
-        <button key={action} type="button" className={`touch-direction direction-${action}`}
-          aria-label={label} aria-pressed={pressed.includes(action)}
-          onContextMenu={e => e.preventDefault()} onPointerDown={e => pressButton(e, action)}
-          onLostPointerCapture={releasePointer}>
-          <Icon size={24} aria-hidden="true" />
-        </button>
-      ))}
-    </div> : <div className="touch-stick-zone" aria-label="Control de movimiento" style={joyStyle} onPointerDown={startStick}
-      onPointerMove={moveStick} onPointerUp={releasePointer} onPointerCancel={releasePointer} onLostPointerCapture={releasePointer}>
-      <div className={`touch-stick ${origin ? 'touch-stick-active' : ''}`}
+  const selected = (action: TouchEditTarget) => edit?.selected === action || undefined;
+  const attackList = touchAttackButtons.filter(({ action }) => (action !== 'reload' || hasGun) &&
+    (techniques || (action !== 'medium' && action !== 'special')));
+  const onPress = (e: PointerEvent<HTMLButtonElement>, action: PlayerAction) =>
+    edit ? edit.grab(e, action) : pressButton(e, action);
+  const directionNode = ([action, label, Icon]: typeof directionButtons[number], placed = false) =>
+    <button key={action} type="button" className={`touch-direction direction-${action}${placed ? ' touch-positioned touch-positioned-direction' : ''}`}
+      data-touch-control={action} data-edit-selected={selected(action)} style={placed ? touchButtonStyle(placements![action]!) : undefined}
+      aria-label={label} aria-pressed={edit ? Boolean(selected(action)) : pressed.includes(action)}
+      onContextMenu={e => e.preventDefault()} onPointerDown={e => onPress(e, action)}
+      onClick={edit ? () => edit.select(action) : undefined} onLostPointerCapture={releasePointer}>
+      <Icon size={24} aria-hidden="true" />
+    </button>;
+  const attackNode = ({ action, label, Icon }: typeof touchAttackButtons[number], placed = false) => {
+    const pos = movement === 'joystick' && !techniques && action !== 'medium' && action !== 'special' ? layout?.[action] : undefined;
+    const btnScale = (action === 'reload' ? .88 : 1) * (pos?.scale ?? 1);
+    const sizeStyle = { width: `calc(var(--touch-size) * ${btnScale})`, height: `calc(var(--touch-size) * ${btnScale})` };
+    const posStyle = pos ? { left: `${pos.x}%`, top: `${100 - pos.y}%`, right: 'auto', bottom: 'auto', transform: 'translate(-50%,-50%)' } : undefined;
+    return <button key={action} type="button" className={`touch-action touch-${action}${placed ? ' touch-positioned touch-positioned-attack' : ''}`}
+      data-touch-control={action} data-edit-selected={selected(action)} data-ready={action === 'ult' && ultReady}
+      aria-pressed={edit ? Boolean(selected(action)) : pressed.includes(action)} aria-label={label} title={label}
+      style={placed ? touchButtonStyle(placements![action]!) : { ...sizeStyle, ...posStyle }}
+      onContextMenu={e => e.preventDefault()}
+      onPointerDown={e => onPress(e, action)} onClick={edit ? () => edit.select(action) : undefined}
+      onPointerUp={e => releaseButton(e.pointerId)} onPointerCancel={e => releaseButton(e.pointerId)}
+      onLostPointerCapture={e => releaseButton(e.pointerId)}>
+      {techniques && action === "light" ? "L" : techniques && action === "medium" ? "M" : techniques && action === "heavy" ? "H" : techniques && action === "special" ? "S" : <Icon size={22} strokeWidth={2.4} aria-hidden="true" />}
+    </button>;
+  };
+
+  return <div className={`touch-deck touch-deck-${movement} ${inline ? 'touch-deck-inline' : ''} ${techniques ? 'touch-deck-techniques' : ''} ${edit ? 'touch-deck-edit' : ''}`} aria-label="Controles táctiles" style={{ ['--touch-scale' as any]: scale }}>
+    {movement === 'buttons' ? <div className={`touch-dpad ${dpad ? 'touch-dpad-custom' : ''}`} style={dpadPlacementStyle(dpad)} role="group" aria-label="Movimiento" data-touch-control="dpad">
+      {directionButtons.filter(([action]) => !placements?.[action]).map(row => directionNode(row))}
+      {edit && <button type="button" className="touch-edit-dpad-handle" aria-label="Mover cruceta completa"
+        data-edit-selected={selected('dpad')} onPointerDown={e => edit.grab(e, 'dpad')} onClick={() => edit.select('dpad')}>✥</button>}
+    </div> : <div className="touch-stick-zone" aria-label="Control de movimiento" style={joyStyle}
+      data-touch-control="joystick" data-edit-selected={selected('joystick')} role={edit ? 'button' : undefined} tabIndex={edit ? 0 : undefined}
+      onClick={edit ? () => edit.select('joystick') : undefined}
+      onPointerDown={edit ? e => edit.grab(e, 'joystick') : startStick}
+      onPointerMove={edit ? undefined : moveStick} onPointerUp={releasePointer} onPointerCancel={releasePointer} onLostPointerCapture={releasePointer}>
+      <div className={`touch-stick ${origin || edit ? 'touch-stick-active' : ''}`}
         style={origin ? { left: origin.x, top: origin.y } : undefined}>
         <div className="touch-knob" style={{ transform: `translate(${offset.x * 0.65}px, ${offset.y * 0.65}px)` }} />
       </div>
     </div>}
-    <div className="touch-action-grid">
-      {actions.filter(({ action }) => (action !== 'reload' || hasGun) &&
-        (techniques || (action !== 'medium' && action !== 'special'))).map(({ action, label, Icon }) => {
-        const pos = movement === 'joystick' && !techniques && action !== 'medium' && action !== 'special' ? layout?.[action] : undefined;
-        const baseScale = action === 'reload' ? 0.88 : 1;
-        const btnScale = baseScale * (pos?.scale ?? 1);
-        const sizeStyle = { width: `calc(var(--touch-size) * ${btnScale})`, height: `calc(var(--touch-size) * ${btnScale})` };
-        const posStyle = pos ? { left: `${pos.x}%`, top: `${100 - pos.y}%`, right: 'auto', bottom: 'auto', transform: 'translate(-50%,-50%)' } : undefined;
-        return <button key={action} type="button" className={`touch-action touch-${action}`} data-ready={action === 'ult' && ultReady}
-          aria-pressed={pressed.includes(action)} aria-label={label} title={label}
-          style={{ ...sizeStyle, ...posStyle }}
-          onContextMenu={e => e.preventDefault()}
-          onPointerDown={e => pressButton(e, action)}
-          onPointerUp={e => releaseButton(e.pointerId)} onPointerCancel={e => releaseButton(e.pointerId)}
-          onLostPointerCapture={e => releaseButton(e.pointerId)}>
-          {techniques && action === "light" ? "L" : techniques && action === "medium" ? "M" : techniques && action === "heavy" ? "H" : techniques && action === "special" ? "S" : <Icon size={22} strokeWidth={2.4} aria-hidden="true" />}
-        </button>;
-      })}
-    </div>
+    <div className="touch-action-grid">{attackList.filter(({ action }) => !placements?.[action]).map(item => attackNode(item))}</div>
+    {placements && <div className="touch-custom-buttons">
+      {movement === 'buttons' && directionButtons.filter(([action]) => placements[action]).map(row => directionNode(row, true))}
+      {attackList.filter(({ action }) => placements[action]).map(item => attackNode(item, true))}
+    </div>}
   </div>;
 }

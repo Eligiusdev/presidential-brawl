@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { TouchPlacement } from '../types/game';
+import type { TouchButtonLayout, TouchPlacement } from '../types/game';
 
 export const DEFAULT_DPAD_PREVIEW: TouchPlacement = { x: 15, y: 25, scale: 1 };
 export const DPAD_MIN_SCALE = 0.6;
@@ -21,4 +21,27 @@ export function touchPositionAt(x: number, y: number, area: Pick<DOMRect, 'left'
     x: Math.round(bound((x - area.left) / area.width * 100, 0, 100, 50)),
     y: Math.round(bound((1 - (y - area.top) / area.height) * 100, 0, 100, 50)),
   };
+}
+
+export function touchButtonStyle(position: TouchPlacement): CSSProperties {
+  return {
+    '--button-x': `${bound(position.x, 0, 100, 50)}%`,
+    '--button-y': `${bound(100 - position.y, 0, 100, 50)}%`,
+    '--button-scale': bound(position.scale ?? 1, .7, 1.65, 1),
+  } as CSSProperties;
+}
+
+export function sanitizeTouchButtons(raw: unknown): TouchButtonLayout | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const result: TouchButtonLayout = {};
+  const source = raw as Record<string, unknown>;
+  for (const key of ['left', 'right', 'jump', 'down', 'light', 'medium', 'heavy', 'special', 'dash', 'ult', 'reload'] as const) {
+    const item = source[key] as TouchPlacement | undefined;
+    if (!item || typeof item !== 'object' || !Number.isFinite(item.x) || !Number.isFinite(item.y)) continue;
+    result[key] = {
+      x: bound(item.x, 0, 100, 50), y: bound(item.y, 0, 100, 50),
+      scale: bound(item.scale ?? 1, .7, 1.65, 1),
+    };
+  }
+  return Object.keys(result).length ? result : undefined;
 }

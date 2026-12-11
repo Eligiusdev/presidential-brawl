@@ -28,6 +28,9 @@ export type KeyBindings = Record<PlayerAction, string[]>;
 export type GamepadBindings = Record<PlayerAction, number[]>;
 
 export type TouchPlacement = { x: number; y: number; scale?: number };
+export type TouchButtonAction = PlayerAction;
+export type TouchButtonLayout = Partial<Record<TouchButtonAction, TouchPlacement>>;
+export type TouchEditTarget = TouchButtonAction | 'dpad' | 'joystick';
 
 export interface GameConfig {
   video: {
@@ -71,6 +74,8 @@ export interface GameConfig {
     touchJoystick?: TouchPlacement;
     /** Optional: older profiles and reset use the edge-anchored cruceta. */
     touchDpad?: TouchPlacement;
+    /** Screen-relative overrides for individual buttons; omitted buttons keep their default grid. */
+    touchButtons?: TouchButtonLayout;
     gamepadVibration: boolean;
     gamepadBindings: GamepadBindings;
     gamepadDeadzone: number;

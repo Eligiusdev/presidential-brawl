@@ -218,7 +218,7 @@ export default function CumbreBetaPage() {
       </header>
       {showTouch && !paused && !winner && <div className="network-touch"><TouchControls inline
         ultReady={(hud?.fighters[0]?.vote ?? 0)>=100} hasGun={false} movement={config.controls.touchMovement}
-        scale={config.controls.touchScale} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} dpad={config.controls.touchDpad}
+        scale={config.controls.touchScale} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} dpad={config.controls.touchDpad} placements={config.controls.touchButtons}
         onAction={(action,down)=>engineRef.current?.setTouchAction(action,down)}/></div>}
       {(paused || winner) && <div className="cumbre-overlay">
         <div role="dialog" aria-modal="true" aria-label={winner?'Fin del duelo':'Pausa'} className="cumbre-brief">

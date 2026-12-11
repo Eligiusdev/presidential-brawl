@@ -19,3 +19,13 @@ test('maps touch drags into portable coordinates and clamps outside the preview'
   expect(touchPositionAt(130, 190, area)).toEqual({ x: 25, y: 25 });
   expect(touchPositionAt(520, -5, area)).toEqual({ x: 100, y: 100 });
 });
+
+test('keeps separate direction and attack positions, sanitizing only supported controls', async () => {
+  const { sanitizeTouchButtons, touchButtonStyle } = await import('../src/input/touchDpadLayout');
+  const input = { left: { x: 23, y: 45 }, special: { x: 143, y: -7, scale: 3 }, heavy: { x: 78, y: 36, scale: .9 },
+    right: { x: '77', y: 2 }, invalid: { x: 10, y: 5 } };
+  const result = sanitizeTouchButtons(input);
+  expect(result).toEqual({ left: { x: 23, y: 45, scale: 1 }, special: { x: 100, y: 0, scale: 1.65 }, heavy: { x: 78, y: 36, scale: .9 } });
+  expect(touchButtonStyle(result!.left!)).toEqual({ '--button-x': '23%', '--button-y': '55%', '--button-scale': 1 });
+  expect(sanitizeTouchButtons(undefined)).toBeUndefined();
+});

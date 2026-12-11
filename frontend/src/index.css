@@ -2566,3 +2566,50 @@ html[data-mobile] .online-match .apex-arena-backdrop { filter: none; transform: 
 
 .tag-duel-arena:focus { outline: none; }
 .tag-duel-assist[aria-disabled="true"] { color: #ffb0ad; background: #261e2c; }
+
+/* Individual overrides use the deck (not the thumb grid) as their coordinates. */
+.touch-deck:has(.touch-custom-buttons) { container-type: size; }
+.touch-custom-buttons { position: absolute; inset: 0; pointer-events: none; }
+.touch-custom-buttons button.touch-positioned {
+  --edge-l: max(4px, env(safe-area-inset-left));
+  --edge-r: max(4px, env(safe-area-inset-right));
+  --edge-t: max(4px, env(safe-area-inset-top));
+  --edge-b: max(4px, env(safe-area-inset-bottom));
+  --base-button: 46px;
+  --button-size: min(max(34px, calc(var(--base-button) * var(--touch-scale, 1) * var(--button-scale, 1))),
+    92px, calc(100cqw - var(--edge-l) - var(--edge-r)), calc(100cqh - var(--edge-t) - var(--edge-b)));
+  position: absolute;
+  left: clamp(calc(var(--edge-l) + var(--button-size) / 2), var(--button-x), calc(100% - var(--edge-r) - var(--button-size) / 2));
+  top: clamp(calc(var(--edge-t) + var(--button-size) / 2), var(--button-y), calc(100% - var(--edge-b) - var(--button-size) / 2));
+  right: auto; bottom: auto;
+  width: var(--button-size) !important; height: var(--button-size) !important;
+  transform: translate(-50%, -50%);
+  display: grid; place-items: center; padding: 0;
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-touch-callout: none;
+  border: 1px solid #9bb8d4; border-radius: 50%; color: white;
+  background: #172942f2; box-shadow: 0 4px 10px #070c18a0;
+}
+.touch-custom-buttons button.touch-positioned-direction { --base-button: 41px; border-radius: 8px; }
+.touch-custom-buttons button.touch-light { background: #216345; }
+.touch-custom-buttons button.touch-heavy { background: #883943; }
+.touch-custom-buttons button.touch-ult[data-ready="true"],
+.touch-custom-buttons button[aria-pressed="true"] { background: #ffcb50; color: #11192b; }
+.touch-custom-buttons button[aria-pressed="true"] { transform: translate(-50%, -50%) scale(.92); }
+.touch-editor[open] { display: flex; flex-direction: column; }
+.touch-editor {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; max-width: none; height: 100%; max-height: none;
+  background: #0c1424; color: white;
+}
+.touch-editor .touch-deck-edit .touch-edit-dpad-handle { grid-area: 2 / 2; border-style: dashed; cursor: grab; }
+.touch-editor .touch-deck-edit [data-touch-control]:is(button, [role="button"]) { cursor: grab; }
+.touch-editor .touch-deck-edit [data-edit-selected="true"] { outline: 2px solid #ffdf76; outline-offset: 2px; }
+.touch-deck-edit.touch-deck-techniques .touch-action-grid {
+  --attack-size: clamp(32px, 10vw, 44px);
+  inset: auto 8px 8px auto;
+  display: grid;
+  grid-template: repeat(2, var(--attack-size)) / repeat(4, var(--attack-size));
+}
+.touch-deck-edit.touch-deck-techniques .touch-action-grid button.touch-action {
+  position: static; width: 100% !important; height: 100% !important; transform: none;
+}

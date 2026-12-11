@@ -795,7 +795,7 @@ export function NetworkPanel({ config, onActive, onOpenConfig, openSignal = 0, c
     <div className="online-arena" data-arena-framing={groupArena ? 'group' : 'versus'}>
       <canvas ref={canvas} data-renderer="canvas" className="pixel-canvas block h-full w-full object-contain" aria-label="Arena multijugador" />
       {showTouch && playing && !recovering && !incompatible && <div data-gamepad-ignore className="network-touch"><TouchControls inline techniques={showTechniques} ultReady={(localFighter?.ultCharge ?? 0) >= 100}
-        hasGun={localFighter?.wk === 'mg' || localFighter?.wk === 'rocket'} movement={config.controls.touchMovement} scale={config.controls.touchScale ?? 1} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} dpad={config.controls.touchDpad} onAction={(action, down) => {
+        hasGun={localFighter?.wk === 'mg' || localFighter?.wk === 'rocket'} movement={config.controls.touchMovement} scale={config.controls.touchScale ?? 1} layout={config.controls.touchLayout} joystick={config.controls.touchJoystick} dpad={config.controls.touchDpad} placements={config.controls.touchButtons} onAction={(action, down) => {
         const touchStarted = performanceMetricsEnabled && down && !document.hidden ? performance.now() : null;
         if (performanceMetricsEnabled) {
           if (action === 'light') {

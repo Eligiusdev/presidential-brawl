@@ -6,6 +6,7 @@ import { VictoryShowcase } from '../components/VictoryShowcase';
 import { TouchControls } from '../components/TouchControls';
 import { TagTouchControls } from '../components/TagTouchControls';
 import { TagDpadSettings } from '../components/TagDpadSettings';
+import { TouchLayoutEditor } from '../components/TouchLayoutEditor';
 import type { TagTouchAction } from '../input/tagTouchGestures';
 import { AI_STYLES, normalizeAIStyle } from '../config/aiStyles';
 import { createTagGamepads, tagKeyboardBindings, tagPadBindings, type TagAction as Action } from '../input/tagGamepad';
@@ -63,6 +64,7 @@ export function TagDuelPage() {
     </select></label>
   </fieldset>;
   const [paused, setPaused] = useState(false);
+  const [editTouch, setEditTouch] = useState(false);
   const pause = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const arenaStage = STAGES_DATA[stage];
@@ -355,6 +357,7 @@ export function TagDuelPage() {
     for (const q of tagTouch.current) q.length = 0;
     pause.current = false;
     setPaused(false);
+    setEditTouch(false);
   };
   const start = () => {
     resume();
@@ -386,6 +389,10 @@ export function TagDuelPage() {
           usingDpad={controls.touchMovement !== 'joystick'}
           onChange={touchDpad => updateConfig({ ...config, controls: { ...controls, touchMovement: 'buttons', touchDpad } })} />
       </details>
+      <button type="button" className="console-btn" onClick={() => setEditTouch(true)}>Editar botones individuales</button>
+      {editTouch && <TouchLayoutEditor value={controls} onApply={settings => {
+        updateConfig({ ...config, controls: { ...controls, ...settings } }); setEditTouch(false);
+      }} onClose={() => setEditTouch(false)} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="console-btn" autoFocus onClick={resume} data-gamepad-back>Continuar</button>
         <button type="button" className="console-btn" onClick={start}>Reiniciar</button>
@@ -405,7 +412,7 @@ export function TagDuelPage() {
     </div>}
     {ready && !paused && winner === null && touchDevice && <>
       <TouchControls onAction={touchAction} techniques hasGun={false} movement={controls.touchMovement}
-        scale={controls.touchScale} joystick={controls.touchJoystick} dpad={controls.touchDpad} />
+        scale={controls.touchScale} joystick={controls.touchJoystick} dpad={controls.touchDpad} placements={controls.touchButtons} />
       <TagTouchControls reserves={reserves} onAction={action => queueTagAction(0, action)} />
     </>}
   </section>;

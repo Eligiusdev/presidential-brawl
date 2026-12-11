@@ -1,3 +1,4 @@
+import { sanitizeTouchButtons } from '../input/touchDpadLayout';
 import { normalizeAIStyle } from './aiStyles';
 import { GameConfig, GamepadBindings, KeyBindings, MatchReplayData, PixelResolutionPreset, PlayerAction, PresidentData } from '../types/game';
 
@@ -138,6 +139,7 @@ export function loadConfig(): GameConfig {
       controls: {
         ...DEFAULT_CONFIG.controls,
         ...(parsed.controls || {}),
+        touchButtons: sanitizeTouchButtons(parsed.controls?.touchButtons),
         p1: { ...DEFAULT_P1_KEYS, ...(parsed.controls?.p1 || {}) },
         p2: { ...DEFAULT_P2_KEYS, ...(parsed.controls?.p2 || {}) },
         gamepadBindings: { ...DEFAULT_GAMEPAD_BINDINGS, ...(parsed.controls?.gamepadBindings || {}) },

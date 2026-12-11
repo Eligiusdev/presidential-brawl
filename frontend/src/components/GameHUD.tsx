@@ -540,7 +540,7 @@ export function GameHUD({
           scale={config.controls.touchScale ?? 1}
           layout={config.controls.touchLayout}
           joystick={config.controls.touchJoystick}
-          dpad={config.controls.touchDpad}
+          dpad={config.controls.touchDpad} placements={config.controls.touchButtons}
           ultReady={Boolean(hud?.fighters[0] && hud.fighters[0].vote >= 100)}
           hasGun={Boolean(hud?.fighters[0] && (hud.fighters[0].weaponKind === 'mg' || hud.fighters[0].weaponKind === 'rocket'))}
           onAction={onTouchAction}
