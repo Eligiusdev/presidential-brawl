@@ -11,13 +11,24 @@ export function shotTouches(p, target) {
   const dy = y - Math.max(target.y, Math.min(y, target.y + target.h));
   return dx * dx + dy * dy <= r * r;
 }
-export function activate(f, move, stage) {
+export function activate(f, move, stage, dir = 0) {
   if (move.launch) {
+    const { vy, vx, wallVX = 0, wallVY = vy } = move.launch;
+    const wall = f.wall;
+    const wallKick = wallVX > 0 && !f.on && !!wall && dir === wall;
     f.on = false;
     f.upSpecUsed = true;
     f.fastFall = false;
-    f.vy = move.launch.vy;
-    f.vx = move.launch.vx * f.face;
+    if (wallVX > 0 && dir !== 0) f.face = dir;
+    f.vy = vy;
+    f.vx = vx * f.face;
+    if (wallKick) {
+      f.face = -wall;
+      f.vx = wallVX * f.face;
+      f.vy = wallVY;
+      f.squashX = .78;
+      f.squashY = 1.28;
+    }
   }
   if (move.effect === 'rage') f.rage = 300;
   if (move.effect === 'seal' && (!move.balanced || !f.field)) {

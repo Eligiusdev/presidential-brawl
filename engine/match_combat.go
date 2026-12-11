@@ -446,9 +446,21 @@ func (m *Match) startAttack(f *Fighter, source *MoveData, mk string, heavy bool,
 	f.MoveKind = mk
 	f.Atk = &ActiveAtk{Spec: &spec, Hits: map[string]bool{}, Baseline: spec.Dur}
 	if source.Launch != nil {
+		launch := source.Launch
+		wall := f.Wall
+		wallKick := launch.WallVX > 0 && !f.On && wall != 0 && dir == wall
 		f.On, f.UpSpecUsed, f.FastFall = false, true, false
-		f.VY = source.Launch.VY
-		f.VX = source.Launch.VX * float64(f.Face)
+		f.VY = launch.VY
+		if launch.WallVX > 0 && dir != 0 {
+			f.Face = dir
+		}
+		f.VX = launch.VX * float64(f.Face)
+		if wallKick {
+			f.Face = -wall
+			f.VX, f.VY = launch.WallVX*float64(f.Face), launch.WallVY
+			f.SquashX, f.SquashY = .78, 1.28
+			m.sound("jump")
+		}
 	}
 	if spec.Effect == "rage" { f.Rage = 300 }
 	if spec.Effect == "seal" || spec.Effect == "barrier" {

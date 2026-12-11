@@ -2532,7 +2532,10 @@ export class GameEngine {
                 : f.moves.neutralAttack();
               const mk = up ? 'upSpec' : just.heavy ? 'sig' : 'jab';
               const cooldown = f.balance && !up && !i.down && just.heavy && m.sp.length > 0;
-              if (!m.balanced) activate(f, m, this);
+              // The current Aquiles kit uses the authored launch/rage in the
+              // fallback too. Legacy replays select the old, unbalanced book.
+              const useAquilesEffects = f.d.id === 'aquiles' && (m.launch?.wallVX || (i.down && m.effect === 'rage'));
+              if (!m.balanced || useAquilesEffects) activate(f, m, this, dir);
               f.moveKind = mk;
               f.atk = {spec:{...m, sp:cooldown && f.projectileCD > 0 ? [] : m.sp, individual:true, downSpecial:just.heavy && i.down, moveKind:mk, k:just.heavy?'h':'l',
                 heavy:just.heavy, dur:!m.balanced && m.effect==='hover'?120:m.dur}, t:0,hits:{},ar:0,armor:false};

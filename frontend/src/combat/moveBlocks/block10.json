@@ -1,9 +1,9 @@
 {
   "aquiles": [
-    {"name":"Talón de Ftía","score":"carga punta","reach":1.09,"advance":1.14},
-    {"name":"Marea mirmidona","score":"sarissa pausa cruce","reach":1.13,"advance":1.13},
-    {"name":"Salto del Pélida","score":"gancho alto punta","reach":0.91,"height":-8,"launch":[-22,6]},
-    {"name":"Anillo de bronce tesalio","score":"retorno barrido reverso","reach":1.16,"advance":0.68}
+    {"name":"Talón de Ftía","score":"carga punta","reach":1.05,"advance":0.88,"frames":[5,4,9,6]},
+    {"name":"Marea mirmidona","score":"sarissa pausa cruce","reach":1.01,"advance":0.78,"frames":[11,10,18,10]},
+    {"name":"Salto del Pélida","score":"gancho alto punta","reach":0.96,"height":-8,"launch":[-22,6],"wallLaunch":[-24,8],"frames":[8,10,19,11]},
+    {"name":"Anillo de bronce tesalio","score":"retorno barrido reverso","reach":1.08,"advance":0.68,"frames":[10,8,17,11]}
   ],
   "juana": [
     {"name":"Alba de Domrémy","score":"alto punta","reach":1.07,"height":-2},

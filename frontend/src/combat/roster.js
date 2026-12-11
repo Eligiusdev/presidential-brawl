@@ -227,6 +227,10 @@ function authoredMove(desc, data, slot) {
   if (slot === 'up') {
     const [vy, vx] = desc.launch ?? [-data.stats.jumpForce - 3, 1];
     options.launch = original?.effect === 'hover' ? original.launch : { vy, vx };
+    if (desc.wallLaunch) {
+      const [wallVY, wallVX] = desc.wallLaunch;
+      Object.assign(options.launch, { wallVY, wallVX });
+    }
   }
   const m = move(desc.name, desc.score, options);
   const reach = desc.reach ?? 1;
@@ -246,7 +250,7 @@ export function movesFor(data, legacySignatures = false, legacyNames = legacySig
     const slots = ['jab', 'neutral', 'up', 'down'];
     return new Fighter(Object.fromEntries(slots.map((slot, index) => {
       const m = authoredMove(authored[index], data, slot);
-      return [slot, balanced ? balanceMove(m, data, slot) : m];
+      return [slot, balanced ? balanceMove(m, data, slot, authored[index].frames) : m];
     })));
   }
   const names = legacyNames ? undefined : MOVE_NAMES[data.id];

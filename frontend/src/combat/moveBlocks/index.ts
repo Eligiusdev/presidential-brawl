@@ -18,6 +18,10 @@ export interface RegularMove {
   advance?: number;
   height?: number;
   launch?: readonly number[];
+  // [ascenso, velocidad horizontal]; solo empuje lateral desde la pared.
+  wallLaunch?: readonly number[];
+  // Preparación, ventana activa, recuperación, daño total nominal.
+  frames?: readonly number[];
 }
 export const REGULAR_MOVE_BOOK_VERSION = 1;
 export const MOVE_BLOCKS: readonly Record<string, readonly RegularMove[]>[] =

@@ -49,14 +49,14 @@ function sample([min, max]: FrameRange, value: number) {
 }
 
 export function balanceMove<T extends { ph: Phase[]; sp: Shot[]; dur: number; effect?: string }>(
-  move: T, fighter: PresidentData, slot: Slot,
+  move: T, fighter: PresidentData, slot: Slot, authoredFrames?: readonly number[],
 ) {
   const seed = [...fighter.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0);
   const [startupRange, activeRange, recoveryRange, damageRange] = ranges[slot];
-  const startup = sample(startupRange, seed >>> 2);
-  const active = sample(activeRange, seed >>> 8);
-  const recovery = sample(recoveryRange, seed >>> 12);
-  const damage = sample(damageRange, seed >>> 17);
+  const startup = authoredFrames?.[0] ?? sample(startupRange, seed >>> 2);
+  const active = authoredFrames?.[1] ?? sample(activeRange, seed >>> 8);
+  const recovery = authoredFrames?.[2] ?? sample(recoveryRange, seed >>> 12);
+  const damage = authoredFrames?.[3] ?? sample(damageRange, seed >>> 17);
   const frames: FrameData = { startup, active, recovery, damage };
   const first = startup + 1;
   const last = startup + active;

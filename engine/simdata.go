@@ -106,8 +106,10 @@ type TimingData struct {
 }
 
 type LaunchData struct {
-	VX float64 `json:"vx"`
-	VY float64 `json:"vy"`
+	VX     float64 `json:"vx"`
+	VY     float64 `json:"vy"`
+	WallVX float64 `json:"wallVX,omitempty"`
+	WallVY float64 `json:"wallVY,omitempty"`
 }
 
 type HopData struct {
