@@ -387,6 +387,15 @@ export class GameEngine {
   replayTotalFrames = 0;
   private replayData: MatchReplayData | null = null;
   private replayCursor = 0;
+  private replayRulesCursor = 0;
+  private wasmSteps = 0;
+  private wasmRecording: MatchReplayData['wasm'];
+  private matchReported = false;
+  replayWarning = '';
+
+  get playbackFrame() {
+    return this.replayData?.wasm ? this.wasmSteps : this.T;
+  }
   private replayCurrentP1: InputFrame = { ...EMPTY_INPUT };
   private replayCurrentP2: InputFrame = { ...EMPTY_INPUT };
   private matchCfgOverride: GameConfig['match'] | null = null;
@@ -459,7 +468,10 @@ export class GameEngine {
     const previous = this.config.match;
     this.config = cfg;
     if (!this.isReplaying && (previous.aiDifficulty !== cfg.match.aiDifficulty || previous.aiStyle !== cfg.match.aiStyle || previous.hazardFrequency !== cfg.match.hazardFrequency)) {
-      if (this.wasmMatchId != null) this.wasmSim?.setRules?.(this.wasmMatchId, cfg.match.aiDifficulty, cfg.match.hazardFrequency, normalizeAIStyle(cfg.match.aiStyle));
+      const style = normalizeAIStyle(cfg.match.aiStyle);
+      if (this.wasmMatchId != null && this.wasmSim?.setRules?.(this.wasmMatchId, cfg.match.aiDifficulty, cfg.match.hazardFrequency, style)) {
+        this.wasmRecording?.rules.push({ frame: this.wasmSteps + 1, difficulty: cfg.match.aiDifficulty, hazard: cfg.match.hazardFrequency, aiStyle: style });
+      }
       for (const fighter of this.fighters) if (fighter.ai) {
         fighter.dif = cfg.match.aiDifficulty;
         if (previous.aiStyle !== cfg.match.aiStyle) fighter.aiDecisionFrames = 0;
@@ -671,29 +683,14 @@ export class GameEngine {
       matchConfig: { ...this.config.match },
     };
     this.releaseLocalSimulation();
+    this.matchReported = false;
     // Choose the engine once. A late download must never reset a live round.
     if (this.wasmSim && !this.isReplaying && !this.trainingChallenge && this.stageCatalog === STAGES_DATA) {
-      try {
-        this.wasmMatchId = this.wasmSim.create(
-          [f1Data.id, f2Data.id], chosenStage, seed,
-          {
-            mode,
-            stocks: this.activeMatchCfg.stocks,
-            knockback: this.activeMatchCfg.knockbackMultiplier,
-            gravity: this.activeMatchCfg.gravityMultiplier,
-            hazard: this.activeMatchCfg.hazardFrequency,
-            items: this.activeMatchCfg.itemSpawnRate,
-            voteGain: this.activeMatchCfg.voteGainMultiplier,
-            startFullVote: this.activeMatchCfg.startFullVote,
-            aiDifficulty: this.fighters[1]?.dif ?? 1,
-            aiStyle: normalizeAIStyle(this.activeMatchCfg.aiStyle),
-            cpuOpponent: mode === 'versus' && vsAI,
-            hitstop: this.config.video.hitstopEnabled,
-            campaignRound,
-          },
-          mode
-        );
-      } catch (e) { console.warn('wasm create failed', e); }
+      const meta = this.currentMatchMeta;
+      const hitstop = this.config.video.hitstopEnabled;
+      if (this.createWasmMatch(meta, mode, hitstop) && mode !== 'training') {
+        this.wasmRecording = { hitstop, rules: [] };
+      }
     }
     sound.resetMusic();
   }
@@ -789,10 +786,43 @@ export class GameEngine {
     sound.resetMusic();
   }
 
+  private createWasmMatch(meta: NonNullable<GameEngine['currentMatchMeta']>, mode: GameMode, hitstop: boolean) {
+    if (!this.wasmSim) return false;
+    const config = meta.matchConfig;
+    try {
+      const id = this.wasmSim.create([meta.p1Id, meta.p2Id], meta.stageIdx, meta.seed, {
+        mode, stocks: config.stocks, knockback: config.knockbackMultiplier, gravity: config.gravityMultiplier,
+        hazard: config.hazardFrequency, items: config.itemSpawnRate, voteGain: config.voteGainMultiplier,
+        startFullVote: config.startFullVote, aiDifficulty: this.fighters[1]?.dif ?? 1,
+        aiStyle: normalizeAIStyle(config.aiStyle), cpuOpponent: mode === 'versus' && meta.vsAI,
+        hitstop, campaignRound: meta.campaignRound,
+      });
+      if (!Number.isInteger(id) || id <= 0) return false;
+      this.wasmMatchId = id;
+      this.syncWasmSnapshot(this.wasmSim.snapshot(id));
+      return true;
+    } catch (e) {
+      this.releaseLocalSimulation();
+      console.warn('wasm create failed', e);
+      return false;
+    }
+  }
+
   private releaseLocalSimulation() {
     if (this.wasmMatchId != null) this.wasmSim?.free(this.wasmMatchId);
     this.wasmMatchId = null;
     this.wasmWorld = null;
+    this.wasmSteps = 0;
+    this.wasmRecording = undefined;
+  }
+
+  private captureReplayInput(f: number, p1: PlayerAction[], p2: PlayerAction[]) {
+    const p1Key = p1.join(','), p2Key = p2.join(',');
+    if (!this.recordedKeyframes.length || p1Key !== this.lastRecP1Key || p2Key !== this.lastRecP2Key) {
+      this.recordedKeyframes.push({ f, p1, p2 });
+      this.lastRecP1Key = p1Key;
+      this.lastRecP2Key = p2Key;
+    }
   }
 
   async prepareLocalSimulation() {
@@ -835,6 +865,8 @@ export class GameEngine {
     const p1 = inputToActions(this.fighters[0].curIn);
     const p2 = this.mode === 'versus' && !this.currentMatchMeta?.vsAI && this.fighters[1] && !this.fighters[1].trainingDummy
       ? inputToActions(this.fighters[1].curIn) : [];
+    this.wasmSteps++;
+    if (this.wasmRecording) this.captureReplayInput(this.wasmSteps, p1, p2);
     this.wasmSim.step(this.wasmMatchId, [p1, p2]);
     const snap = this.wasmSim.snapshot(this.wasmMatchId);
     this.syncWasmSnapshot(snap);
@@ -858,7 +890,10 @@ export class GameEngine {
   }
 
   startReplay(replay: MatchReplayData) {
+    if (replay.wasm && !this.wasmSim) return false;
     this.releaseLocalSimulation();
+    this.replayWarning = '';
+    this.replayRulesCursor = 0;
     this.onlineCapacity = null;
     this.isReplaying = true;
     this.replayEnded = false;
@@ -921,7 +956,36 @@ export class GameEngine {
     this.shake = 0;
     this.floatTexts = [];
     this.bannerMsg = { t: '', l: 0, m: 1 };
+    if (replay.wasm && !this.createWasmMatch(replay, replay.mode, replay.wasm.hitstop)) {
+      this.isReplaying = false;
+      return false;
+    }
     sound.resetMusic();
+    return true;
+  }
+
+  private stepWasmReplay() {
+    const replay = this.replayData;
+    if (!replay?.wasm || !this.wasmSim || this.wasmMatchId == null || this.replayEnded) return;
+    const frame = ++this.wasmSteps;
+    while (this.replayCursor < replay.keyframes.length && replay.keyframes[this.replayCursor].f <= frame) {
+      const key = replay.keyframes[this.replayCursor++];
+      this.replayCurrentP1 = actionsToInput(key.p1);
+      this.replayCurrentP2 = actionsToInput(key.p2);
+    }
+    while (this.replayRulesCursor < replay.wasm.rules.length && replay.wasm.rules[this.replayRulesCursor].frame <= frame) {
+      const rule = replay.wasm.rules[this.replayRulesCursor++];
+      this.wasmSim.setRules?.(this.wasmMatchId, rule.difficulty, rule.hazard, rule.aiStyle);
+    }
+    this.wasmSim.step(this.wasmMatchId, [inputToActions(this.replayCurrentP1), inputToActions(this.replayCurrentP2)]);
+    this.syncWasmSnapshot(this.wasmSim.snapshot(this.wasmMatchId));
+    if (frame >= replay.totalFrames) {
+      if (replay.wasm.finalHash && this.wasmSim.stateHash?.(this.wasmMatchId) !== replay.wasm.finalHash) {
+        this.replayWarning = 'Esta versión del juego no reproduce exactamente el resultado original.';
+      }
+      this.replayEnded = true;
+      this.onReplayEnd?.();
+    }
   }
 
   private pollGamepads(allowPlayPause: boolean) {
@@ -3303,6 +3367,8 @@ export class GameEngine {
   }
 
   step(isAttract = false) {
+    if (this.isReplaying && this.replayData?.wasm) { this.stepWasmReplay(); return; }
+    if (!isAttract && this.matchReported && !this.isReplaying) return;
     if (!this.onlineCapacity && !isAttract && !this.isReplaying) this.pollGamepads(true);
 
     // Particles & Floating text
@@ -3421,15 +3487,6 @@ export class GameEngine {
         f.prevIn = prev;
         f.curIn = inp;
       }
-      if (!this.onlineCapacity && !isAttract && !this.isReplaying && this.mode !== 'training') {
-        const p1Acts = inputToActions(this.fighters[0].curIn);
-        const p2Acts = inputToActions(this.fighters[1]?.curIn ?? EMPTY_INPUT);
-        const p1Key = p1Acts.join(','), p2Key = p2Acts.join(',');
-        if (this.T === 1 || p1Key !== this.lastRecP1Key || p2Key !== this.lastRecP2Key) {
-          this.recordedKeyframes.push({ f: this.T, p1: p1Acts, p2: p2Acts });
-          this.lastRecP1Key = p1Key; this.lastRecP2Key = p2Key;
-        }
-      }
       this.stepWasmLocal();
     } else {
       if (this.ults.some(u => u.specialized?.ultimate.profile.flags.includes('gravity') &&
@@ -3453,15 +3510,7 @@ export class GameEngine {
         this.resolveIndividualStrikes();
 
         if (!this.onlineCapacity && !isAttract && !this.isReplaying && this.mode !== 'training') {
-          const p1Acts = inputToActions(this.fighters[0].curIn);
-          const p2Acts = inputToActions(this.fighters[1].curIn);
-          const p1Key = p1Acts.join(',');
-          const p2Key = p2Acts.join(',');
-          if (this.T === 1 || p1Key !== this.lastRecP1Key || p2Key !== this.lastRecP2Key) {
-            this.recordedKeyframes.push({ f: this.T, p1: p1Acts, p2: p2Acts });
-            this.lastRecP1Key = p1Key;
-            this.lastRecP2Key = p2Key;
-          }
+          this.captureReplayInput(this.T, inputToActions(this.fighters[0].curIn), inputToActions(this.fighters[1].curIn));
         }
       }
       this.updateProjectiles();
@@ -3542,6 +3591,7 @@ export class GameEngine {
       }
 
       if (this.winner && --this.endT <= 0) {
+        this.matchReported = true;
         const w = this.winner;
         const loser = this.fighters.find((f) => f !== w)!;
         const summary: MatchSummary = {
@@ -3557,7 +3607,11 @@ export class GameEngine {
         };
         if (this.currentMatchMeta) {
           const replay: MatchReplayData = {
-            version: 11,
+            version: this.wasmRecording ? 12 : 11,
+            ...(this.wasmRecording && this.wasmMatchId != null ? { wasm: {
+              ...this.wasmRecording,
+              finalHash: this.wasmSim?.stateHash?.(this.wasmMatchId) ?? undefined,
+            } } : {}),
             recordedAt: new Date().toISOString(),
             seed: this.currentMatchMeta.seed,
             mode: this.mode,
@@ -3567,7 +3621,7 @@ export class GameEngine {
             vsAI: this.currentMatchMeta.vsAI,
             campaignRound: this.currentMatchMeta.campaignRound,
             matchConfig: this.currentMatchMeta.matchConfig,
-            totalFrames: this.T,
+            totalFrames: this.wasmRecording ? this.wasmSteps : this.T,
             summary,
             keyframes: this.recordedKeyframes,
           };
@@ -3583,7 +3637,7 @@ export class GameEngine {
   }
 
   worldSnapshot(): WorldRenderContext {
-    if (this.wasmWorld && this.wasmMatchId != null && !this.isReplaying) return this.wasmWorld;
+    if (this.wasmWorld && this.wasmMatchId != null) return this.wasmWorld;
     return {
       T: this.T,
       online: this.onlineCapacity ?? undefined,

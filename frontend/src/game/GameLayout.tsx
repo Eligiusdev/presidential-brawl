@@ -23,6 +23,7 @@ export function GameLayout() {
       {loadingArt && !staticCover && <div className="match-art-status" role="status">Preparando luchadores…</div>}
       {performanceMetricsEnabled && (!onlineVisible || performanceDetailsEnabled) && <PerformancePanel />}
       <LandscapePrompt />
+      {g.replayNotice && <div className="match-art-status" role="status">{g.replayNotice}</div>}
       <NetworkPanel config={config} openSignal={netOpenSignal} crtClass={crtClass} intent={onlineIntent} onIntentHandled={clearOnlineIntent} onOpenConfig={() => g.setConfigOpen(true)} onActive={active => { onlineActive.current = active; setOnlineVisible(active); }} />
       <div className={`apex-frame ${menuFrame ? 'apex-frame-menu' : ''} ${combatFrame ? 'apex-frame-combat' : ''} ${crtClass}`} data-static-cover={staticCover || undefined}>
         <div ref={arenaBackdropRef} className="apex-arena-backdrop" aria-hidden="true" />
@@ -30,7 +31,7 @@ export function GameLayout() {
         <Outlet />
         {!isConfig && !staticCover && <GameHUD
           roster={g.roster} screen={screen} mode={g.mode} hud={g.hud} config={config}
-          campaign={g.campaign} summary={g.summary} lastReplay={g.lastReplay}
+          campaign={g.campaign} summary={g.summary} lastReplay={screen === 'REPLAY' ? g.activeReplay : g.lastReplay} replayStorageFailed={g.replayStorageFailed}
           replayFrame={g.replayFrame} replayPaused={g.replayPaused} replaySpeed={g.replaySpeed} replayEnded={g.replayEnded}
           onToggleMute={g.handleToggleMute} onOpenConfig={() => g.setConfigOpen(true)} onOpenMatchConfig={() => g.setMatchConfigOpen(true)}
           onTogglePause={g.togglePause} onRestartMatch={g.onRestartMatch} onRematch={g.startVersus}

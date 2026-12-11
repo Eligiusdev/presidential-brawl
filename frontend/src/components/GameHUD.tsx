@@ -35,6 +35,7 @@ interface GameHUDProps {
   campaign: CampaignState | null;
   summary: MatchSummary | null;
   lastReplay: MatchReplayData | null;
+  replayStorageFailed: boolean;
   replayFrame: number;
   replayPaused: boolean;
   replaySpeed: 0.5 | 1 | 2;
@@ -76,6 +77,7 @@ export function GameHUD({
   campaign,
   summary,
   lastReplay,
+  replayStorageFailed,
   replayFrame,
   replayPaused,
   replaySpeed,
@@ -715,7 +717,7 @@ export function GameHUD({
               <div className="victory-replay mt-3 space-y-2 rounded-lg p-3 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-[#e9d5ff]">Repetición Guardada (JSON)</div>
+                    <div className="text-xs font-bold text-[#e9d5ff]">{replayStorageFailed ? 'Repetición no guardada. Descárgala antes de salir.' : 'Repetición guardada en este dispositivo'}</div>
                     <div className="font-mono-num text-[10px] text-[#94a3b8]">
                       {lastReplay.keyframes.length} keyframes · {lastReplay.totalFrames} frames · Seed #{lastReplay.seed}
                     </div>

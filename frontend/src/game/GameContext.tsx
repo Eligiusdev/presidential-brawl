@@ -6,7 +6,7 @@ import { useMenuGamepad } from '../input/useMenuGamepad';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { sound } from '../audio/soundEngine';
-import { loadConfig, loadLastReplay, saveConfig, saveLastReplay } from '../config/defaultConfig';
+import { loadConfig, loadReplayHistory, rememberReplay, saveConfig, saveLastReplay } from '../config/defaultConfig';
 import { PRESIDENTS_DATA } from '../data/presidents';
 import { STAGES_DATA } from '../data/stages';
 import { GameEngine } from '../engine/gameEngine';
@@ -21,6 +21,11 @@ export interface GameCtx {
   config: GameConfig; updateConfig: (c: GameConfig) => void;
   roster: PresidentData[];
   lastReplay: MatchReplayData | null;
+  replayHistory: MatchReplayData[];
+  activeReplay: MatchReplayData | null;
+  replayNotice: string;
+  replayStorageFailed: boolean;
+  keepReplay: (replay: MatchReplayData) => boolean;
   screen: Screen; setScreen: SetState<Screen>;
   campaignSelection: boolean; setCampaignSelection: SetState<boolean>;
   trainingSelection: 'training' | 'tutorial' | null; setTrainingSelection: SetState<'training' | 'tutorial' | null>;
@@ -67,7 +72,12 @@ export function useGame() {
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<GameConfig>(() => loadConfig());
-  const [lastReplay, setLastReplay] = useState<MatchReplayData | null>(() => loadLastReplay());
+  const [replayHistory, setReplayHistory] = useState<MatchReplayData[]>(loadReplayHistory);
+  const lastReplay = replayHistory[0] ?? null;
+  const [activeReplay, setActiveReplay] = useState<MatchReplayData | null>(null);
+  const [replayNotice, setReplayNotice] = useState('');
+  const [replayStorageFailed, setReplayStorageFailed] = useState(false);
+  const replayOpening = useRef(0);
   const [screen, setScreen] = useState<GameScreenState>('TITLE');
   const [replayReturn, setReplayReturn] = useState<'TITLE' | 'SELECT' | 'GAME_OVER' | 'CENSURE' | 'CHAMPION'>('GAME_OVER');
   const [campaignSelection, setCampaignSelection] = useState(false);
@@ -246,17 +256,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (rawPath === '/replay') {
-      if (screenRef.current !== 'REPLAY') {
-        const cur = screenRef.current;
-        if (cur === 'PLAYING' || cur === 'PAUSED' || cur === 'VS') {
-          engineRef.current?.clearAllInputs();
-          engineRef.current?.startAttractScene();
-        }
-        setScreen('REPLAY');
-      }
-      return;
-    }
+    if (rawPath === '/replay') return;
 
     if (rawPath === '/') {
       const cur = screenRef.current;
@@ -406,41 +406,69 @@ export function GameProvider({ children }: { children: ReactNode }) {
     else if (screenRef.current === 'PAUSED') setScreen('PLAYING');
   }, []);
 
+  const keepReplay = useCallback((replay: MatchReplayData) => {
+    const saved = saveLastReplay(replay);
+    setReplayStorageFailed(!saved);
+    setReplayHistory(previous => saved ? loadReplayHistory() : rememberReplay(replay, previous));
+    return saved;
+  }, []);
+
   const startReplay = useCallback((from: 'TITLE' | 'SELECT' | 'GAME_OVER' | 'CENSURE' | 'CHAMPION', replayObj?: MatchReplayData | null) => {
     const target = replayObj ?? lastReplay; const engine = engineRef.current;
     if (!engine || !target) return;
-    setReplayReturn(from); setReplayPaused(false); setReplaySpeed(1); setReplayEnded(false); setReplayFrame(0);
-    engine.clearAllInputs(); engine.startReplay(target); setHud(engine.getHudSnapshot()); setScreen('REPLAY');
+    const opening = ++replayOpening.current;
+    const route = locationRef.current.pathname;
+    setReplayNotice('');
+    void (async () => {
+      // Let screen initialization complete before restoring a saved fight.
+      await Promise.resolve();
+      if (target.wasm) await engine.prepareLocalSimulation();
+      if (opening !== replayOpening.current || locationRef.current.pathname !== route) return;
+      engine.clearAllInputs();
+      if (!engine.startReplay(target)) { setReplayNotice('No se pudo cargar el motor de la repetición.'); return; }
+      setActiveReplay(target);
+      setReplayReturn(from); setReplayPaused(false); setReplaySpeed(1); setReplayEnded(false); setReplayFrame(0);
+      setHud(engine.getHudSnapshot()); setScreen('REPLAY');
+    })();
   }, [lastReplay]);
 
+  useEffect(() => {
+    if (normPath(location.pathname) !== '/replay' || screenRef.current === 'REPLAY') return;
+    if (lastReplay) startReplay('TITLE', lastReplay);
+    else navigate('/combat', { replace: true });
+  }, [location.pathname, lastReplay, startReplay, navigate]);
+
   const restartReplay = useCallback(() => {
-    const engine = engineRef.current; if (!engine || !lastReplay) return;
-    setReplayPaused(false); setReplayEnded(false); setReplayFrame(0);
-    engine.startReplay(lastReplay); setHud(engine.getHudSnapshot());
-  }, [lastReplay]);
+    const engine = engineRef.current; if (!engine || !activeReplay) return;
+    if (!engine.startReplay(activeReplay)) return;
+    setReplayNotice(''); setReplayPaused(false); setReplayEnded(false); setReplayFrame(0);
+    setHud(engine.getHudSnapshot());
+  }, [activeReplay]);
 
   const exitReplay = useCallback(() => {
     const engine = engineRef.current; if (!engine) return;
     if (replayReturn === 'TITLE' || replayReturn === 'SELECT') engine.startAttractScene();
+    setActiveReplay(null); setReplayNotice('');
     setScreen(replayReturn);
   }, [replayReturn]);
 
   const downloadReplayJson = useCallback(() => {
-    if (!lastReplay) return;
-    const json = JSON.stringify(lastReplay, null, 2);
+    const target = screenRef.current === 'REPLAY' ? activeReplay : lastReplay;
+    if (!target) return;
+    const json = JSON.stringify(target, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url;
-    a.download = `presidential-brawl-replay-${lastReplay.p1Id}-vs-${lastReplay.p2Id}.json`;
+    a.download = `presidential-brawl-replay-${target.p1Id}-vs-${target.p2Id}.json`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-  }, [lastReplay]);
+  }, [activeReplay, lastReplay]);
 
   useEffect(() => {
     const engine = engineRef.current; if (!engine) return;
     engine.setCallbacks({
       onPauseToggle: () => { if (!configOpenRef.current) togglePause(); },
-      onReplaySaved: (replay) => { saveLastReplay(replay); setLastReplay(replay); },
-      onReplayEnd: () => { setReplayEnded(true); },
+      onReplaySaved: keepReplay,
+      onReplayEnd: () => { setReplayNotice(engine.replayWarning); setReplayEnded(true); },
       onMatchEnd: (matchSummary) => {
         if (engine.campaign) {
           const camp = engine.campaign; camp.timeFrames += engine.T;
@@ -454,7 +482,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         } else { setSummary(matchSummary); setScreen('GAME_OVER'); }
       },
     });
-  }, [togglePause, launchCampaignRound]);
+  }, [togglePause, launchCampaignRound, keepReplay]);
 
   useEffect(() => {
     const engine = engineRef.current!;
@@ -541,7 +569,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         lastPaint = now;
       }
       if (curScreen === 'PLAYING' || curScreen === 'PAUSED' || curScreen === 'REPLAY') {
-        hudTick++; if (hudTick % 3 === 0) { setHud(engine.getHudSnapshot()); if (curScreen === 'REPLAY') setReplayFrame(engine.T); }
+        hudTick++; if (hudTick % 3 === 0) { setHud(engine.getHudSnapshot()); if (curScreen === 'REPLAY') setReplayFrame(engine.playbackFrame); }
       }
     };
     raf = requestAnimationFrame(frame);
@@ -565,7 +593,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useMenuGamepad(appRef, screen, configOpen, togglePause);
 
   const value: GameCtx = {
-    config, updateConfig, roster, lastReplay, screen, setScreen,
+    config, updateConfig, roster, lastReplay, activeReplay, replayHistory, replayNotice, replayStorageFailed, keepReplay, screen, setScreen,
     campaignSelection, setCampaignSelection,
     trainingSelection, setTrainingSelection,
     mode, sel, setSel, stageSel, setStageSel, vsAI, setVsAI, configOpen, setConfigOpen, matchConfigOpen, setMatchConfigOpen,

@@ -1,10 +1,11 @@
 import { GameFullscreenButton } from '../components/GameFullscreenButton';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, Crown, Crosshair, Globe, Swords, Dumbbell } from 'lucide-react';
+import { ArrowLeft, Crown, Crosshair, Film, Globe, Swords, Dumbbell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { stageArtUrl } from '../engine/stageAtmosphere';
 import { sound } from '../audio/soundEngine';
 import { useGame } from '../game/GameContext';
+import { parseReplayFile } from '../config/defaultConfig';
 
 type MenuItem = { id: string; label: string; sub: string; icon: typeof Swords; action: () => void; primary?: boolean };
 
@@ -12,6 +13,19 @@ export function CombatMenuPage() {
   const g = useGame();
   const navigate = useNavigate();
   const [focusIdx, setFocusIdx] = useState(0);
+  const [showReplays, setShowReplays] = useState(false);
+  const [importNotice, setImportNotice] = useState('');
+  const importReplay = async (file: File) => {
+    try {
+      const replay = file.size <= 2_000_000 ? parseReplayFile(await file.text()) : null;
+      if (!replay || !g.roster.some(f => f.id === replay.p1Id) || !g.roster.some(f => f.id === replay.p2Id)) {
+        setImportNotice('Ese archivo no es una repetición compatible.');
+        return;
+      }
+      const stored = g.keepReplay(replay);
+      setImportNotice(stored ? 'Repetición agregada al historial.' : 'Disponible solo en esta sesión: no se pudo guardar en el dispositivo.');
+    } catch { setImportNotice('No se pudo leer el archivo.'); }
+  };
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const items: MenuItem[] = useMemo(() => [
@@ -21,6 +35,7 @@ export function CombatMenuPage() {
     { id: 'training', label: 'Entrenamiento', sub: 'Practica tus movimientos', icon: Dumbbell, action: () => { g.setCampaignSelection(false); g.setTrainingSelection('training'); g.setScreen('SELECT'); } },
     { id: 'tutorial', label: 'Tutorial', sub: 'Aprende a moverte y atacar', icon: Crosshair, action: () => { g.setCampaignSelection(false); g.setTrainingSelection('tutorial'); g.setScreen('SELECT'); } },
     { id: 'beta', label: 'Cumbre Ficticia · Beta', sub: '8 luchadores originales · prueba local', icon: Swords, action: () => navigate('/beta') },
+    { id: 'replays', label: 'Repeticiones', sub: 'Partidas locales guardadas en este dispositivo', icon: Film, action: () => setShowReplays(true) },
     { id: 'local', label: 'Combate local', sub: '1P · 2P en el mismo dispositivo', icon: Swords, action: () => { g.setCampaignSelection(false); g.setScreen('SELECT'); } },
   ], [g, navigate]);
 
@@ -28,6 +43,10 @@ export function CombatMenuPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (showReplays) {
+        if (e.code === 'Escape') { e.preventDefault(); setShowReplays(false); }
+        return;
+      }
       if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
       if (e.code === 'ArrowDown') { e.preventDefault(); setFocusIdx(i => { const n = (i + 1) % items.length; btnRefs.current[n]?.focus(); sound.uiClick(); return n; }); }
       else if (e.code === 'ArrowUp') { e.preventDefault(); setFocusIdx(i => { const n = (i - 1 + items.length) % items.length; btnRefs.current[n]?.focus(); sound.uiClick(); return n; }); }
@@ -36,7 +55,7 @@ export function CombatMenuPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [items, navigate]);
+  }, [items, navigate, showReplays]);
 
   const activate = (item: MenuItem) => { sound.init(); sound.uiConfirm(); item.action(); };
 
@@ -64,6 +83,36 @@ export function CombatMenuPage() {
             );
           })}
         </nav>
+        {showReplays && (
+          <section aria-label="Historial de repeticiones" className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-600 bg-[#121a30] p-3 text-white">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-base font-bold">Repeticiones locales</h2>
+              <button type="button" autoFocus onClick={() => setShowReplays(false)} className="px-2 py-1 text-sm text-[#e9d5ff]">Cerrar</button>
+            </div>
+            <label className="mb-2 block text-sm">
+              Importar repetición JSON
+              <input type="file" accept=".json,application/json" className="mt-1 block w-full text-xs"
+                onChange={event => {
+                  const file = event.currentTarget.files?.[0];
+                  if (file) void importReplay(file);
+                  event.currentTarget.value = '';
+                }} />
+            </label>
+            {importNotice && <p role="status" className="text-xs text-[#fde68a]">{importNotice}</p>}
+            {!g.replayHistory.length ? <p className="text-sm">Aún no hay partidas guardadas. Termina un combate local para ver la repetición aquí.</p>
+              : g.replayHistory.map(replay => {
+                  const one = g.roster.find(f => f.id === replay.p1Id)?.name ?? replay.p1Id;
+                  const two = g.roster.find(f => f.id === replay.p2Id)?.name ?? replay.p2Id;
+                  return (
+                    <button type="button" key={`${replay.recordedAt}:${replay.seed}`} onClick={() => g.startReplay('TITLE', replay)}
+                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded px-2 py-2 text-left text-sm hover:bg-slate-700 focus-visible:bg-slate-700">
+                      <span>{one} vs. {two}</span>
+                      <span className="text-xs text-[#cbd5e1]">{new Date(replay.recordedAt).toLocaleString()} · {replay.summary.durationSec} s</span>
+                    </button>
+                  );
+                })}
+          </section>
+        )}
         <div className="console-hints" aria-hidden><span>↑↓ Navegar</span><span>Enter Seleccionar</span><span>Esc Volver</span></div>
       </div>
     </div>

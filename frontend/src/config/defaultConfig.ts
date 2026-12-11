@@ -122,6 +122,9 @@ export const ACTION_LABELS: Record<PlayerAction, string> = {
 
 const STORAGE_KEY = 'presidential_brawl_apex_config_v2';
 const LAST_REPLAY_KEY = 'presidential_brawl_last_replay_v1';
+const REPLAY_HISTORY_KEY = 'presidential_brawl_replay_history_v2';
+const REPLAY_LIMIT = 8;
+const REPLAY_STORAGE_BUDGET = 1_900_000;
 
 export function loadConfig(): GameConfig {
   try {
@@ -154,26 +157,74 @@ export function saveConfig(cfg: GameConfig): void {
   }
 }
 
-export function loadLastReplay(): MatchReplayData | null {
+function isSavedReplay(value: unknown): value is MatchReplayData {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as MatchReplayData;
+  if (!Number.isInteger(r.version) || r.version < 1 || r.version > 12 ||
+      !Array.isArray(r.keyframes) || !Number.isSafeInteger(r.totalFrames) || r.totalFrames < 1 ||
+      !r.matchConfig || !r.summary || typeof r.p1Id !== 'string' || typeof r.p2Id !== 'string') return false;
+  if (r.version < 12) return true;
+  if (!r.wasm || typeof r.wasm.hitstop !== 'boolean' || !Array.isArray(r.wasm.rules)) return false;
+  if (r.totalFrames > 60 * 60 * 90 || r.keyframes.length > r.totalFrames) return false;
+  const allowed = new Set(Object.keys(DEFAULT_P1_KEYS));
+  const held = (actions: unknown) => Array.isArray(actions) && actions.length <= allowed.size && actions.every(a => allowed.has(a));
+  return r.keyframes.every((key, i) => key && Number.isSafeInteger(key.f) &&
+    key.f > (i ? r.keyframes[i - 1].f : 0) && key.f <= r.totalFrames && held(key.p1) && held(key.p2)) &&
+    r.wasm.rules.every((rule, i) => rule && Number.isSafeInteger(rule.frame) &&
+      rule.frame >= (i ? r.wasm!.rules[i - 1].frame : 1) && rule.frame <= r.totalFrames &&
+      Number.isInteger(rule.difficulty) && rule.difficulty >= 0 && rule.difficulty <= 3 &&
+      ['off', 'normal', 'frenetic'].includes(rule.hazard) && normalizeAIStyle(rule.aiStyle) === rule.aiStyle);
+}
+
+export function parseReplayFile(raw: string): MatchReplayData | null {
+  if (raw.length > REPLAY_STORAGE_BUDGET) return null;
   try {
-    const raw = localStorage.getItem(LAST_REPLAY_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && (parsed.version === 1 || parsed.version === 2 || parsed.version === 3 || parsed.version === 4 || parsed.version === 5 || parsed.version === 6 || parsed.version === 7 || parsed.version === 8 || parsed.version === 9 || parsed.version === 10 || parsed.version === 11) && Array.isArray(parsed.keyframes)) {
-      return parsed as MatchReplayData;
-    }
-    return null;
+    const replay: unknown = JSON.parse(raw);
+    if (!isSavedReplay(replay) || !replay.keyframes.every(k => k && Array.isArray(k.p1) && Array.isArray(k.p2)) ||
+        !Number.isSafeInteger(replay.stageIdx) || replay.stageIdx < 0 ||
+        !Number.isSafeInteger(replay.seed) || !['versus', 'campaign'].includes(replay.mode)) return null;
+    return {
+      ...replay,
+      matchConfig: { ...DEFAULT_CONFIG.match, ...replay.matchConfig },
+    };
+  } catch { return null; }
+}
+
+export function loadReplayHistory(): MatchReplayData[] {
+  try {
+    try {
+      const history: unknown = JSON.parse(localStorage.getItem(REPLAY_HISTORY_KEY) ?? 'null');
+      if (Array.isArray(history)) {
+        const valid = history.filter(isSavedReplay).slice(0, REPLAY_LIMIT);
+        if (valid.length) return valid;
+      }
+    } catch { /* a legacy replay may still be recoverable */ }
+    const replay: unknown = JSON.parse(localStorage.getItem(LAST_REPLAY_KEY) ?? 'null');
+    return isSavedReplay(replay) ? [replay] : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function saveLastReplay(replay: MatchReplayData): void {
-  try {
-    localStorage.setItem(LAST_REPLAY_KEY, JSON.stringify(replay));
-  } catch {
-    // ignore storage quota errors
+export function loadLastReplay(): MatchReplayData | null {
+  return loadReplayHistory()[0] ?? null;
+}
+
+export function rememberReplay(replay: MatchReplayData, history: MatchReplayData[]) {
+  return [replay, ...history.filter(r => r.recordedAt !== replay.recordedAt || r.seed !== replay.seed)].slice(0, REPLAY_LIMIT);
+}
+
+export function saveLastReplay(replay: MatchReplayData): boolean {
+  const history = rememberReplay(replay, loadReplayHistory());
+  for (let count = history.length; count > 0; count--) {
+    try {
+      const saved = JSON.stringify(history.slice(0, count));
+      if (saved.length > REPLAY_STORAGE_BUDGET) continue;
+      localStorage.setItem(REPLAY_HISTORY_KEY, saved);
+      return true;
+    } catch { /* retry with fewer older replays without clearing the store */ }
   }
+  return false;
 }
 
 export function formatKeyCode(code: string): string {
