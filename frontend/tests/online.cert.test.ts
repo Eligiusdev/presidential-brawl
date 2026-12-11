@@ -249,3 +249,116 @@ test.runIf(process.env.PB_ONLINE_RUNS !== undefined)('runs isolated online duel 
     server.kill();
   }
 });
+
+// The regular duel certification only exercises two slots. Opt in to an
+// eight-client loopback smoke so capacity regressions cannot hide in Cumbre.
+test.runIf(process.env.PB_CUMBRE_RUNS !== undefined)(
+  'keeps all seats synchronized in isolated Cumbre rooms',
+  { timeout: 120_000 },
+  async () => {
+    const total = Number(process.env.PB_CUMBRE_RUNS);
+    expect(Number.isSafeInteger(total) && total >= 1 && total <= 24).toBe(true);
+    const listener = createServer();
+    await new Promise<void>(done => listener.listen(0, '127.0.0.1', done));
+    const address = listener.address();
+    if (!address || typeof address === 'string') throw Error('Missing port');
+    const { port } = address;
+    await new Promise<void>(resolve => listener.close(() => resolve()));
+    const url = `ws://127.0.0.1:${port}/api/rooms/ws`;
+    const server = spawn(process.env.SERVER_BIN ?? '../server-bin', [], {
+      env: { ...process.env, PORT: String(port), RENDER: '' },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let serverError = '';
+    server.stderr?.on('data', data => { serverError += String(data); });
+    const results: (Row & { players: number })[] = [];
+    const roster = ['bolivar', 'kennedy', 'aquiles', 'lincoln', 'juana', 'robinson', 'obama', 'napoleon'];
+
+    try {
+      const deadline = performance.now() + 8000;
+      for (;;) {
+        try {
+          if ((await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(500) })).ok) break;
+        } catch {}
+        if (performance.now() > deadline) throw Error('Backend unavailable: ' + serverError.slice(-500));
+        await sleep(60);
+      }
+      for (let i = 0; i < total; i++) {
+        const players = i % 2 ? 8 : 4;
+        const mode = i % 4 < 2 ? 'direct' : 'jitter';
+        const row: Row & { players: number } = { id: i + 1, players, mode, pass: false, stage: 'open', ms: {} };
+        results.push(row);
+        const all: ReturnType<typeof peer>[] = [];
+        const connect = async (request: object) => {
+          const p = peer(url, mode, i + all.length);
+          all.push(p);
+          await p.opened;
+          const hello = await p.next(m => m.type === 'hello', 'Cumbre hello');
+          expect(hello.protocol).toBe(ROOM_PROTOCOL);
+          expect(hello.binaryInput).toBe(true);
+          p.send({ protocol: ROOM_PROTOCOL, ...request });
+          return { p, seat: await p.next(m => m.type === 'seat', 'Cumbre seat') };
+        };
+        try {
+          const host = await connect({ type: 'create', maxPlayers: players, stocks: 1, public: false });
+          const group = [host];
+          for (let j = 1; j < players; j++) {
+            group.push(await connect({ type: 'join', code: host.seat.code }));
+          }
+          expect(group.map(w => w.seat.slot)).toEqual(Array.from({ length: players }, (_, j) => j));
+          const ids = roster.slice(0, players);
+          await measure(row, 'ready', async () => {
+            group.forEach((w, j) => {
+              w.p.send({ type: 'select', fighterId: ids[j] });
+              w.p.send({ type: 'ready', ready: true });
+            });
+            await host.p.next(m => m.type === 'room' && m.players?.length === players &&
+              m.players.every((p: Message, j: number) => p?.ready && p.fighterId === ids[j]), 'all Cumbre seats ready');
+          });
+          const first = await measure(row, 'start', async () => {
+            host.p.send({ type: 'start' });
+            const frames = await Promise.all(group.map(w => w.p.next(
+              m => m.type === 'snapshot' && m.players?.length === players, 'first Cumbre frame')));
+            for (const f of frames) expect(f.players.map((p: Message) => p.fighterId)).toEqual(ids);
+            return frames[0];
+          });
+          const seqs = await measure(row, 'inputAckAll', async () => {
+            const seqs = group.map(w => w.p.input('right'));
+            await Promise.all(group.map(w => w.p.next(m => m.type === 'snapshot' &&
+              m.tick >= first.tick && seqs.every((seq, j) => m.ack?.[j] >= seq), 'all Cumbre inputs acknowledged')));
+            return seqs;
+          });
+          if (players === 8) {
+            await measure(row, 'resumeLastSeat', async () => {
+              const last = group[7];
+              last.p.terminate();
+              await host.p.next(m => m.type === 'room' && m.playing && m.players?.[7]?.connected === false, 'last seat disconnected');
+              const resumed = await connect({ type: 'resume', code: last.seat.code, token: last.seat.token });
+              expect(resumed.seat.slot).toBe(7);
+              resumed.p.seedSeq(seqs[7]);
+              group[7] = resumed;
+              await host.p.next(m => m.type === 'room' && m.players?.[7]?.connected && m.playing, 'last seat resumed');
+              const seq = resumed.p.input('light');
+              await Promise.all(group.map(w => w.p.next(m => m.type === 'snapshot' && m.ack?.[7] >= seq, 'resumed input acknowledged')));
+            });
+          }
+          row.stage = 'complete';
+          row.pass = true;
+        } catch (error) {
+          row.error = String(error instanceof Error ? error.message : error).slice(0, 400);
+        } finally {
+          for (const p of all) {
+            if (p.socket.readyState === WebSocket.OPEN) p.socket.send(JSON.stringify({ type: 'leave' }));
+          }
+          await sleep(40);
+          for (const p of all) p.terminate();
+          writeFileSync(process.env.PB_CUMBRE_REPORT ?? '/tmp/pb-cumbre-cert.json', JSON.stringify(results, null, 2));
+        }
+      }
+      console.log(`Cumbre protocol: ${results.filter(r => r.pass).length}/${results.length}`);
+      expect(results.filter(r => !r.pass).map(r => `${r.players}/${r.mode}/${r.stage}: ${r.error}`)).toEqual([]);
+    } finally {
+      server.kill();
+    }
+  },
+);
