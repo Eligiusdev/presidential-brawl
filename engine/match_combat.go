@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"strconv"
 )
 
 type damageSpec struct {
@@ -500,8 +501,9 @@ func (m *Match) advanceAttack(f *Fighter) {
 		rect := f.hitRect(*p.HB)
 		if p.Fx == "saw" && m.Tick%3 == 0 { m.burst(f.CX()+float64(f.Face)*40, f.Y+40, "#ffd23f", 2, 3, 12, "spark") }
 		if p.Fx == "sword" && m.Tick%2 == 0 { m.burst(f.CX()+float64(f.Face)*40, f.Y+30, "#e2e8f0", 2, 2, 10, "spark") }
-		key := fmt.Sprintf("%d:%d", idx, 0)
-		if p.Every > 0 { key = fmt.Sprintf("%d:%d", idx, int(math.Floor(float64(t-p.A[0])/float64(p.Every)))) }
+		window := 0
+		if p.Every > 0 { window = (t-p.A[0])/p.Every }
+		key := strconv.Itoa(idx) + ":" + strconv.Itoa(window)
 		dir := f.Face
 		if p.Rear || sp.MoveKind == "bair" { dir = -dir }
 		m.Strikes = append(m.Strikes, Strike{X: rect.X, Y: rect.Y, W: rect.W, H: rect.H,
@@ -512,7 +514,7 @@ func (m *Match) advanceAttack(f *Fighter) {
 			// Reject distant fighters before building their hit key.
 			if !overlaps(rect, o.Rect()) { continue }
 			k := key
-			if m.Capacity > 2 { k = fmt.Sprintf("%s:%d", key, o.Slot) }
+			if m.Capacity > 2 { k = key + ":" + strconv.Itoa(o.Slot) }
 			if a.Hits[k] { continue }
 			boost := 1.0
 			if f.Wpn > 0 && f.WeaponKind == "case" && sp.K == "l" { boost = 1.35 }
@@ -541,8 +543,22 @@ func (f *Fighter) hitRect(hb BoxDef) Rect {
 }
 
 func (m *Match) resolveIndividualStrikes() {
-	type hit struct{ fn func() }
-	var pending []hit
+	type hitPhase struct {
+		attacker *Fighter
+		attack *ActiveAtk
+		damage damageSpec
+		box Rect
+	}
+	type hit struct {
+		target *Fighter
+		key string
+		phase int
+	}
+	// Share the geometry and damage across the hits of a phase. Indices
+	// remain valid even if a crowded match grows either stack-backed slice.
+	var inlinePhases [16]hitPhase
+	var inlineHits [64]hit
+	phases, pending := inlinePhases[:0], inlineHits[:0]
 	for _, f := range m.Fighters {
 		a := f.Atk
 		if a == nil || !a.Spec.Individual || f.Dead > 0 { continue }
@@ -557,29 +573,31 @@ func (m *Match) resolveIndividualStrikes() {
 			if ds.BK == 0 { ds.BK = 3 }
 			if ds.KS == 0 { ds.KS = .12 }
 			if ds.Ang == 0 { ds.Ang = -30 }
-			var phaseContact *Rect
+			phase := -1
+			phaseKey := strconv.Itoa(idx)
 			for _, o := range m.Fighters {
 				if o == f || o.Dead > 0 || o.Stocks <= 0 { continue }
 				if !overlaps(box, o.Rect()) { continue }
-				var key string
-				if m.Capacity > 2 { key = fmt.Sprintf("%d:%d", idx, o.Slot) } else { key = fmt.Sprintf("%d", idx) }
+				key := phaseKey
+				if m.Capacity > 2 { key += ":" + strconv.Itoa(o.Slot) }
 				if a.Hits[key] { continue }
-				// Keep the contact rectangle as computed, even if earlier hits
-				// change the fighter before this queued hit resolves.
-				if phaseContact == nil {
-					phaseContact = new(Rect)
-					*phaseContact = box
+				if phase < 0 {
+					phase = len(phases)
+					phases = append(phases, hitPhase{attacker: f, attack: a, damage: ds, box: box})
 				}
-				target := phaseContact
-				a2 := a
-				o2 := o
-				pending = append(pending, hit{fn: func() {
-					if m.hurt(o2, f, ds, f.Face, "melee", target) { a2.Hits[key] = true }
-				}})
+				pending = append(pending, hit{target: o, key: key, phase: phase})
 			}
 		}
 	}
-	for _, h := range pending { h.fn() }
+	for i := range pending {
+		h := &pending[i]
+		// Like the old closure, read facing at application time. An earlier
+		// queued hit may have turned the attacker.
+		phase := &phases[h.phase]
+		if m.hurt(h.target, phase.attacker, phase.damage, phase.attacker.Face, "melee", &phase.box) {
+			phase.attack.Hits[h.key] = true
+		}
+	}
 }
 
 func (m *Match) hurt(f, o *Fighter, d damageSpec, dir int, source string, contact *Rect) bool {
