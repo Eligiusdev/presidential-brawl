@@ -5,16 +5,40 @@ import type { RenderUltEffect } from './pixelRenderer';
 type AtlasEntry = { sheet: number; box: readonly number[] };
 const entries: Record<string, AtlasEntry | undefined> = atlas;
 const images = new Map<number, HTMLImageElement>();
-const animatedSheets = import.meta.env ? import.meta.glob<string>('../art/ultimates/ult_*.webp', {
+const animatedSheets = import.meta.env ? import.meta.glob<string>('../art/ultimates/ult_*.{webp,svg}', {
   eager: true, query: '?url', import: 'default',
 }) : {};
 const animatedImages = new Map<string, HTMLImageElement>();
 const FRAME_SIZE = 256;
 const FRAME_COLUMNS = 4;
 const FRAME_ROWS = 3;
+const sheetUrl = (id: string) => animatedSheets[`../art/ultimates/${id}.webp`] ??
+  animatedSheets[`../art/ultimates/${id}.svg`];
+const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
 
-export function ultimateArtSource(id: string) {
-  const animated = animatedSheets[`../art/ultimates/${id}.webp`];
+export function sampleUltimateFrame(cursor: number) {
+  const position = Math.min(11, Math.max(0, Number.isFinite(cursor) ? cursor : 0));
+  const first = Math.floor(position);
+  const blend = position - first;
+  return { first, next: Math.min(11, first + 1), blend };
+}
+
+// Compensate source-over for the shared opaque core of consecutive cels.
+export function ultimateOutgoingAlpha(alpha: number, blend: number) {
+  return blend >= 1 ? 0 : alpha * (1 - blend) / Math.max(1e-6, 1 - alpha * blend);
+}
+
+export function ultimatePreviewCursor(t: number, duration: number) {
+  return clamp01(t / Math.max(1, duration)) * 3;
+}
+
+// Snap on a new cast, a hit-triggered phase change, or a rollback correction.
+export function ultimateVisualBlend(previousAge: number, age: number, blend: number) {
+  return previousAge >= 0 && age >= previousAge && age - previousAge <= 8 ? clamp01(blend) : 1;
+}
+
+export function ultimateArtSource(id: string, allowAnimation = true) {
+  const animated = allowAnimation ? sheetUrl(id) : undefined;
   if (animated) return { url: animated, frames: 12 };
   const entry = entries[id];
   if (entry) return {
@@ -29,7 +53,7 @@ export function ultimateArtRegion(frame: number) {
 }
 
 function getAnimatedSprite(id: string, frame: number) {
-  const url = animatedSheets[`../art/ultimates/${id}.webp`];
+  const url = sheetUrl(id);
   if (!url || typeof Image === 'undefined') return;
   let image = animatedImages.get(id);
   if (!image) {
@@ -42,7 +66,7 @@ function getAnimatedSprite(id: string, frame: number) {
       image.naturalHeight !== FRAME_SIZE * FRAME_ROWS) return;
   return {
     image,
-    box: [frame % FRAME_COLUMNS * FRAME_SIZE, Math.floor(frame / FRAME_COLUMNS) * FRAME_SIZE, FRAME_SIZE, FRAME_SIZE],
+    box: ultimateArtRegion(frame),
   };
 }
 
@@ -94,17 +118,34 @@ function spriteLayer(ctx: CanvasRenderingContext2D, sprite: NonNullable<ReturnTy
     Math.round(x - width / 2), Math.round(y - height / 2), width, height);
 }
 
+function paintAtlasBlend(ctx: CanvasRenderingContext2D, id: string, cursor: number,
+  current: NonNullable<ReturnType<typeof getSprite>>, width: number, height: number, x: number, y: number) {
+  const { next, blend } = sampleUltimateFrame(cursor);
+  const incoming = blend > 0 ? getAnimatedSprite(id, next) : undefined;
+  if (!incoming) { spriteLayer(ctx, current, width, height, x, y); return; }
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = ultimateOutgoingAlpha(alpha, blend);
+  spriteLayer(ctx, current, width, height, x, y);
+  ctx.globalAlpha = alpha * blend;
+  spriteLayer(ctx, incoming, width, height, x, y);
+  ctx.globalAlpha = alpha;
+}
+
 export function paintUltimatePreview(ctx: CanvasRenderingContext2D, id: string,
   x: number, y: number, size: number, time: number, duration: number) {
-  const sprite = getAnimatedSprite(id, Math.min(3, Math.floor(Math.max(0, time) * 4 / Math.max(1, duration)))) ?? getSprite(id);
+  const cursor = ultimatePreviewCursor(time, duration);
+  const animated = getAnimatedSprite(id, Math.floor(cursor));
+  const sprite = animated ?? getSprite(id);
   if (!sprite) return;
   const [,, width, height] = sprite.box;
   const scale = size / Math.max(width, height);
   ctx.save();
   ctx.translate(x, y);
-  ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = Math.min(.63, (time + 1) / 12) * (.88 + .12 * Math.sin(time * .21));
-  spriteLayer(ctx, sprite, width * scale, height * scale, 0, -Math.sin(time * .17) * 2);
+  ctx.imageSmoothingEnabled = Boolean(animated);
+  ctx.globalAlpha = Math.min(.68, (time + 1) / 10);
+  const bob = -Math.sin(time * .17) * 2;
+  if (animated) paintAtlasBlend(ctx, id, cursor, sprite, width * scale, height * scale, 0, bob);
+  else spriteLayer(ctx, sprite, width * scale, height * scale, 0, bob);
   ctx.restore();
 }
 
@@ -117,14 +158,15 @@ interface Placement {
   compact?: boolean;
 }
 
-// The atlas is read left to right. Damage pulses can change brightness without
-// sending the animation back to its first row between hits.
-export function ultimateSpriteFrame(t: number, duration: number, triggered: boolean, opening: number) {
-  const progress = Math.min(1, Math.max(0, t / Math.max(1, duration)));
-  if (!triggered) return Math.min(3, Math.floor(progress * 4));
-  if (progress < opening) return Math.min(3, Math.floor(progress * 4 / opening));
-  if (progress < .8) return 4 + Math.min(3, Math.floor((progress - opening) * 4 / (.8 - opening)));
-  return 8 + Math.min(3, Math.floor((progress - .8) * 20 + 1e-8));
+// 0–3 anticipation, 4–7 execution, 8–11 dissipation. A cast starts
+// on the last anticipation cel, not a sudden cut to the impact row.
+export function ultimateSpriteCursor(t: number, duration: number, triggered: boolean, opening: number) {
+  const progress = clamp01(t / Math.max(1, duration));
+  if (!triggered) return progress * 3;
+  const entry = Math.min(.7, Math.max(.12, opening));
+  if (progress < entry) return 3 + progress / entry * 1.3;
+  if (progress < .79) return 4.3 + (progress - entry) / (.79 - entry) * 3.7;
+  return 8 + (progress - .79) / .21 * 3;
 }
 
 type UltimateVisualState = NonNullable<RenderUltEffect['specialized']>;
@@ -147,6 +189,14 @@ export function ultimateVisualState(state: UltimateVisualState | GoUltimateVisua
   return visual;
 }
 
+export function ultimateEffectBlend(older: UltimateVisualState | undefined, current: UltimateVisualState,
+  olderAge: number, age: number, blend: number) {
+  if (!older || older.ultimate.spec.id !== current.ultimate.spec.id ||
+      older.originStock !== current.originStock || older.targetStock !== current.targetStock ||
+      older.triggered !== current.triggered) return 1;
+  return ultimateVisualBlend(olderAge, age, blend);
+}
+
 type Ultimate = NonNullable<RenderUltEffect['specialized']>['ultimate'];
 
 export function ultimateArtMoves({ spec, profile }: Ultimate) {
@@ -154,12 +204,12 @@ export function ultimateArtMoves({ spec, profile }: Ultimate) {
     spec.primitive === 'spawnEntity' || spec.primitive === 'spawnProjectile';
 }
 
-export function ultimateArtFrame(ultimate: Ultimate, time: number, duration: number, triggered: boolean) {
+export function ultimateArtCursor(ultimate: Ultimate, time: number, duration: number, triggered: boolean) {
   const { spec, profile } = ultimate;
   const opening = ultimateArtMoves(ultimate) ? 0
     : spec.hits > 1 ? (profile.tempo ? .12 : .25) / spec.hits
     : profile.tempo ? .38 : .65;
-  return ultimateSpriteFrame(time, duration, triggered, opening);
+  return ultimateSpriteCursor(time, duration, triggered, opening);
 }
 
 const illustratedAnime = new Set(['ult_bolivar', 'ult_gengis', 'ult_lincoln']);
@@ -217,8 +267,8 @@ export function paintUltimateSprite(ctx: CanvasRenderingContext2D, u: RenderUltE
   const { ultimate: { spec, profile }, origin, active, triggered } = state;
   const progress = Math.min(1, u.t / Math.max(1, u.dur));
   const moving = ultimateArtMoves(state.ultimate);
-  const frame = ultimateArtFrame(state.ultimate, u.t, u.dur, triggered);
-  const animated = getAnimatedSprite(spec.id, frame);
+  const cursor = ultimateArtCursor(state.ultimate, u.t, u.dur, triggered);
+  const animated = getAnimatedSprite(spec.id, Math.floor(cursor));
   const sprite = animated ?? getSprite(spec.id);
   const { x, y, hitWidth, hitHeight, unit } = placement;
   if (!sprite) {
@@ -250,7 +300,7 @@ export function paintUltimateSprite(ctx: CanvasRenderingContext2D, u: RenderUltE
   const accents = traceColors[trace];
   const time = u.t;
   const opacity = Math.min(1, (time + 2) / 7, (u.dur - time + 6) / 12);
-  const spring = active ? 1 + .075 * Math.sin(time * .37) : .93;
+  const spring = 1 + .047 * Math.sin(time * .22);
   const ratio = sprite.box[2] / sprite.box[3];
   const length = train ? Math.max(unit * 186, hitWidth * 1.36) : Math.max(unit * 88, Math.min(unit * 256, Math.max(hitWidth, hitHeight) * .91));
   const width = Math.max(1, Math.round(length * spring * Math.min(1, ratio)));
@@ -354,6 +404,8 @@ export function paintUltimateSprite(ctx: CanvasRenderingContext2D, u: RenderUltE
   if (horse) {
     ctx.globalAlpha *= .83;
     spriteLayer(ctx, sprite, width * .5, height * .5, unit * 4, -unit * 35 + bob);
+  } else if (animated) {
+    paintAtlasBlend(ctx, spec.id, cursor, sprite, width, height, 0, bob);
   } else {
     spriteLayer(ctx, sprite, width, height, 0, bob);
   }

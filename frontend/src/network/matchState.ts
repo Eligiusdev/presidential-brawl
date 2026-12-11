@@ -2,6 +2,7 @@ import { PRESIDENTS_DATA } from '../data/presidents';
 import { arenaGeometry, STAGES_DATA, type RoomCapacity } from '../data/stages';
 import type { RenderFighterState, RenderUltEffect, WorldRenderContext } from '../engine/pixelRenderer';
 import { stageStartsAtNight } from '../engine/stageAtmosphere';
+import { ultimateEffectBlend, ultimateVisualState } from '../engine/ultimateSprites';
 import type { PlayerAction } from '../types/game';
 
 export interface RoomPlayer {
@@ -52,6 +53,7 @@ export interface MatchSnapshot {
   stage: number;
   players: WireFighter[];
   zones: WireUltimate[];
+  telegraph?: WorldRenderContext['telegraph'];
   projectiles: Array<WorldRenderContext['projectiles'][number] & { id: number }>;
   world: Omit<WorldRenderContext, 'stage' | 'fighters' | 'ults' | 'projectiles' | 'cine'>;
   cine: (Omit<NonNullable<WorldRenderContext['cine']>, 'f'> & { f: number }) | null;
@@ -153,8 +155,8 @@ export function renderMatchState(previous: MatchSnapshot, latest: MatchSnapshot,
   });
   const alive = fighters.filter(f => ((f as { stocks?: number }).stocks ?? 3) > 0 && f.dead <= 0);
   const winnerPi = w.winnerPi ?? (fighters.length > 1 && alive.length === 1 ? alive[0].pi : null);
-  const oldProjectiles = new Map(previous.projectiles.map(p => [p.id, p]));
-  const projectiles = latest.projectiles.map(p => {
+  const oldProjectiles = new Map((previous.projectiles ?? []).map(p => [p.id, p]));
+  const projectiles = (latest.projectiles ?? []).map(p => {
     const old = oldProjectiles.get(p.id);
     return old ? { ...p, x: lerp(old.x, p.x, blend), y: lerp(old.y, p.y, blend) } : p;
   });
@@ -187,12 +189,23 @@ export function renderMatchState(previous: MatchSnapshot, latest: MatchSnapshot,
     strikes: w.strikes ?? [],
     hitboxes: w.hitboxes ?? [],
     bannerMsg: w.bannerMsg ?? w.banner ?? { t: '', l: 0, m: 1 },
-    telegraph: w.telegraph ?? null,
+    telegraph: latest.telegraph ?? w.telegraph ?? null,
     winnerPi,
     shake: w.shake ?? 0,
     fighters,
     projectiles,
-    ults: latest.zones.map(z => ({ ...z, f: fighters[z.f], o: fighters[z.o] })),
+    ults: (latest.zones ?? []).map(z => {
+      const f = fighters[z.f], o = fighters[z.o];
+      const current = ultimateVisualState(z.specialized);
+      const oldZone = blend < 1 ? previous.zones?.find(old => old.f === z.f && old.o === z.o &&
+        old.kind === z.kind && old.dur === z.dur) : undefined;
+      const old = ultimateVisualState(oldZone?.specialized);
+      const mix = current ? ultimateEffectBlend(old, current, oldZone?.t ?? -1, z.t, blend) : 1;
+      if (!current || !old || !oldZone || mix === 1) return { ...z, f, o };
+      return { ...z, f, o, t: lerp(oldZone.t, z.t, mix), specialized: {
+        ...current, point: { x: lerp(old.point.x, current.point.x, mix), y: lerp(old.point.y, current.point.y, mix) },
+      } };
+    }),
     cine: latest.cine && { ...latest.cine, f: fighters[latest.cine.f] },
   } as WorldRenderContext;
 }

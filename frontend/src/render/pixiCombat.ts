@@ -344,7 +344,9 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
           diagnostic?.push(`${i}:${fighterId}:${pose.clip}:${pose.name}`);
         }
         if (diagnostic) app.canvas.dataset.atlasActors = diagnostic.join(',');
-        ultimates.sync(snapshot);
+        const ultimateDiagnostic = diagnostic ? [] as string[] : undefined;
+        ultimates.sync(snapshot, versus?.previous, versus?.blend, ultimateDiagnostic);
+        if (ultimateDiagnostic) app.canvas.dataset.ultimateMotion = ultimateDiagnostic.join(',');
         const main = snapshot.world.main;
         const ledges = snapshot.world.plats;
         const nextLight = Number(night >= .5);
@@ -380,7 +382,7 @@ export async function createPixiCombat(target: HTMLCanvasElement, initial: Match
             sprite.position.set(shot.x + (direction < 0 ? shot.w : 0), shot.y);
           }
         }
-        const zones = (snapshot as MatchSnapshot & { telegraph?: { zones: { x: number; y: number; w: number; h: number }[] } }).telegraph?.zones;
+        const zones = (snapshot.telegraph ?? snapshot.world.telegraph)?.zones;
         for (let i = 0; i < hazards.length; i++) {
           const zone = zones?.[i];
           const sprite = hazards[i];
