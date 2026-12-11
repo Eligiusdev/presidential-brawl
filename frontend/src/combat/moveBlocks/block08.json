@@ -1,38 +1,38 @@
 {
   "pertini": [
-    {"name":"Saludo de la plaza","score":"toque alto","reach":0.92},
-    {"name":"Tribuna de ecos cruzados","score":"rayo pausa reverso arco","reach":0.90,"advance":0.73},
-    {"name":"Escalera del mirador","score":"arco alto gancho punta","reach":1.02,"height":-6,"launch":[-18,-2]},
-    {"name":"Corte del adoquín","score":"barrido retorno","reach":1.03,"advance":0.77}
+    {"name":"Saludo de la plaza","score":"toque alto","reach":0.92,"frames":[5,3,9,6]},
+    {"name":"Tribuna de ecos cruzados","score":"rayo pausa reverso arco","reach":0.94,"advance":0.73,"frames":[11,10,17,9]},
+    {"name":"Escalera del mirador","score":"arco alto gancho punta","reach":1.02,"height":-6,"launch":[-18,-2],"frames":[10,12,19,10]},
+    {"name":"Corte del adoquín","score":"barrido retorno","reach":0.99,"advance":0.77,"frames":[9,15,19,12]}
   ],
   "robinson": [
-    {"name":"Ráfaga de sotavento","score":"punta reverso","reach":0.84,"advance":0.87},
-    {"name":"Espiral de viento cruzado","score":"arco cruce orbe","reach":0.86,"advance":1.16},
-    {"name":"Columna de alisio","score":"alto arco gancho","reach":0.82,"height":-6,"launch":[-22,5]},
-    {"name":"Reflujo del monzón","score":"retorno suelo cruce","reach":0.88,"advance":1.19}
+    {"name":"Ráfaga de sotavento","score":"punta reverso","reach":0.84,"advance":0.87,"frames":[5,4,11,6]},
+    {"name":"Espiral de viento cruzado","score":"arco cruce orbe","reach":0.86,"advance":1.09,"frames":[13,11,18,12]},
+    {"name":"Columna de alisio","score":"alto arco gancho","reach":0.82,"height":-6,"launch":[-22,5],"frames":[10,10,21,12]},
+    {"name":"Reflujo del monzón","score":"retorno suelo cruce","reach":0.88,"advance":1.14,"frames":[9,13,19,10]}
   ],
   "sankara": [
-    {"name":"Toque de yunque verde","score":"bajo alto","reach":0.97},
-    {"name":"Raíces de la sabana roja","score":"suelo pausa martillo arco","reach":1.10,"advance":0.69},
-    {"name":"Copa florecida","score":"gancho pausa arco alto","reach":1.13,"height":-8,"launch":[-15,3]},
-    {"name":"Doble surco de temporada","score":"suelo bajo suelo","reach":1.04,"advance":0.69}
+    {"name":"Toque de yunque verde","score":"bajo alto","reach":0.97,"frames":[5,4,10,6]},
+    {"name":"Raíces de la sabana roja","score":"suelo pausa martillo arco","reach":1.13,"advance":0.69,"frames":[13,11,16,10]},
+    {"name":"Copa florecida","score":"gancho pausa arco alto","reach":1.13,"height":-8,"launch":[-15,3],"frames":[9,11,18,11]},
+    {"name":"Doble surco de temporada","score":"suelo bajo suelo","reach":1.01,"advance":0.69,"frames":[13,9,20,10]}
   ],
   "nyerere": [
-    {"name":"Llamada del círculo","score":"reverso","reach":1.06},
-    {"name":"Ronda de palmas alternas","score":"alto reverso bajo retorno","reach":1.04,"advance":0.73},
-    {"name":"Atrio de las dos voces","score":"arco reverso alto","reach":1.02,"height":-3,"launch":[-17,-3]},
-    {"name":"Orilla en contrapunto","score":"retorno bajo reverso","reach":1.09,"advance":0.76}
+    {"name":"Llamada del círculo","score":"reverso","reach":1.06,"frames":[5,4,10,6]},
+    {"name":"Ronda de palmas alternas","score":"alto reverso bajo retorno","reach":1.08,"advance":0.73,"frames":[11,10,19,11]},
+    {"name":"Atrio de las dos voces","score":"arco reverso alto","reach":1.02,"height":-3,"launch":[-17,-3],"frames":[8,11,17,12]},
+    {"name":"Orilla en contrapunto","score":"retorno bajo reverso","reach":1.05,"advance":0.76,"frames":[13,15,19,8]}
   ],
   "ataturk": [
-    {"name":"Finta de la fortaleza","score":"punta toque","reach":1.12,"advance":0.85},
-    {"name":"Compás de las murallas","score":"punta rayo sarissa","reach":1.15,"advance":0.91},
-    {"name":"Cornisa de media luna","score":"sarissa alto arco","reach":1.12,"height":-8,"launch":[-14,6]},
-    {"name":"Vuelta del patio de piedra","score":"barrido pausa punta bajo","reach":1.15,"advance":0.76}
+    {"name":"Finta de la fortaleza","score":"punta toque","reach":1.08,"advance":0.85,"frames":[5,3,8,5]},
+    {"name":"Compás de las murallas","score":"punta rayo sarissa","reach":1.12,"advance":0.91,"frames":[11,12,18,11]},
+    {"name":"Cornisa de media luna","score":"sarissa alto arco","reach":1.12,"height":-8,"launch":[-14,6],"frames":[10,10,18,11]},
+    {"name":"Vuelta del patio de piedra","score":"barrido pausa punta bajo","reach":1.15,"advance":0.76,"frames":[13,16,17,11]}
   ],
   "sunyatsen": [
-    {"name":"Sello de la asamblea","score":"alto toque","reach":0.90},
-    {"name":"Órbita de los tres destellos","score":"orbe pausa rayo arco","reach":0.96,"advance":0.81},
-    {"name":"Tránsito del lucero","score":"arco arco punta","reach":0.86,"height":-9,"launch":[-20,4]},
-    {"name":"Tríada a ras de jade","score":"suelo orbe bajo","reach":0.84,"advance":0.72}
+    {"name":"Sello de la asamblea","score":"alto toque","reach":0.9,"frames":[5,4,9,6]},
+    {"name":"Órbita de los tres destellos","score":"orbe pausa rayo arco","reach":0.96,"advance":0.77,"frames":[12,13,19,11]},
+    {"name":"Tránsito del lucero","score":"arco arco punta","reach":0.86,"height":-9,"launch":[-20,4],"frames":[10,9,19,12]},
+    {"name":"Tríada a ras de jade","score":"suelo orbe bajo","reach":0.88,"advance":0.72,"frames":[9,10,17,12]}
   ]
 }

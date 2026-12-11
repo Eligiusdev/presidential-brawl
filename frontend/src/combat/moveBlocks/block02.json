@@ -1,38 +1,38 @@
 {
   "washington": [
-    {"name":"Compás del Delaware","score":"toque punta pausa","reach":1.04,"advance":0.78},
-    {"name":"Horizonte del Potomac","score":"rayo punta pausa rayo","advance":0.65},
-    {"name":"Estrella de Valley Forge","score":"alto arco","height":-8,"launch":[-15,3]},
-    {"name":"Escarcha en el Vado","score":"suelo pausa bajo","reach":0.93,"height":4}
+    {"name":"Compás del Delaware","score":"toque punta pausa","reach":1.08,"advance":0.78,"frames":[5,4,10,5]},
+    {"name":"Horizonte del Potomac","score":"rayo punta pausa rayo","advance":0.65,"frames":[14,13,17,11]},
+    {"name":"Estrella de Valley Forge","score":"alto arco","height":-8,"launch":[-16,3],"frames":[8,11,23,12]},
+    {"name":"Escarcha en el Vado","score":"suelo pausa bajo","reach":0.93,"height":4,"frames":[14,12,16,8]}
   ],
   "artigas": [
-    {"name":"Revés Federal","score":"reverso pausa toque","reach":0.93,"advance":0.83},
-    {"name":"Ronda de los Pueblos","score":"orbe punta pausa orbe","reach":1.03},
-    {"name":"Corriente del Uruguay","score":"alto gancho arco","height":-5,"launch":[-20,5]},
-    {"name":"Paso de los Libres","score":"barrido suelo retorno","reach":1.11,"advance":0.76,"height":3}
+    {"name":"Revés Federal","score":"reverso pausa toque","reach":0.93,"advance":0.83,"frames":[5,4,9,5]},
+    {"name":"Ronda de los Pueblos","score":"orbe punta pausa orbe","reach":1.07,"frames":[11,9,18,9]},
+    {"name":"Corriente del Uruguay","score":"alto gancho arco","height":-5,"launch":[-20,5],"frames":[8,12,19,10]},
+    {"name":"Paso de los Libres","score":"barrido suelo retorno","reach":1.06,"advance":0.76,"height":3,"frames":[9,13,17,13]}
   ],
   "cesar": [
-    {"name":"Sello del Foro","score":"toque toque","reach":0.82,"advance":0.69},
-    {"name":"Umbral del Rubicón","score":"cruce punta martillo","reach":0.88,"advance":1.21},
-    {"name":"Laurel en Alza","score":"punta gancho alto","height":-7,"launch":[-19,3]},
-    {"name":"Giro del Senado","score":"reverso martillo barrido","reach":1.04,"height":4,"advance":0.79}
+    {"name":"Sello del Foro","score":"toque toque","reach":0.86,"advance":0.69,"frames":[5,4,10,6]},
+    {"name":"Umbral del Rubicón","score":"cruce punta martillo","reach":0.88,"advance":1.13,"frames":[11,13,19,10]},
+    {"name":"Laurel en Alza","score":"punta gancho alto","height":-7,"launch":[-19,3],"frames":[8,9,21,11]},
+    {"name":"Giro del Senado","score":"reverso martillo barrido","reach":1.04,"height":4,"advance":0.79,"frames":[12,15,17,9]}
   ],
   "alejandro": [
-    {"name":"Medida de Pela","score":"punta pausa","reach":1.23,"advance":0.72},
-    {"name":"Horizonte de Bronce","score":"sarissa punta pausa sarissa","reach":1.21,"advance":0.68},
-    {"name":"Órbita de Bucéfalo","score":"carga alto gancho","reach":0.93,"height":-4,"launch":[-16,8]},
-    {"name":"Puerta de las Dunas","score":"barrido sarissa","reach":1.14,"height":1,"advance":0.72}
+    {"name":"Medida de Pela","score":"punta pausa","reach":1.2,"advance":0.72,"frames":[5,4,11,6]},
+    {"name":"Horizonte de Bronce","score":"sarissa punta pausa sarissa","reach":1.14,"advance":0.68,"frames":[12,9,18,11]},
+    {"name":"Órbita de Bucéfalo","score":"carga alto gancho","reach":0.93,"height":-4,"launch":[-16,9],"frames":[9,10,19,13]},
+    {"name":"Puerta de las Dunas","score":"barrido sarissa","reach":1.14,"height":1,"advance":0.72,"frames":[9,8,19,10]}
   ],
   "musashi": [
-    {"name":"Pulso de Dos Cielos","score":"punta cruce","reach":0.87,"advance":1.12},
-    {"name":"Espejo Gemelo","score":"cruce retorno cruce","reach":0.9,"advance":1.25},
-    {"name":"Caligrafía del Viento","score":"alto cruce gancho alto","reach":0.9,"height":-7,"launch":[-21,4]},
-    {"name":"Sombra de la Segunda Luna","score":"bajo retorno bajo","reach":0.93,"height":5,"advance":0.92}
+    {"name":"Pulso de Dos Cielos","score":"punta cruce","reach":0.87,"advance":1.12,"frames":[5,3,9,5]},
+    {"name":"Espejo Gemelo","score":"cruce retorno cruce","reach":0.9,"advance":1.19,"frames":[12,9,17,9]},
+    {"name":"Caligrafía del Viento","score":"alto cruce gancho alto","reach":0.9,"height":-7,"launch":[-21,5],"frames":[10,9,18,10]},
+    {"name":"Sombra de la Segunda Luna","score":"bajo retorno bajo","reach":0.93,"height":5,"advance":0.92,"frames":[9,15,19,11]}
   ],
   "gengis": [
-    {"name":"Talón de la Estepa","score":"carga","reach":0.92,"advance":1.25},
-    {"name":"Media Luna de Polvo","score":"carga arco cruce","reach":0.95,"advance":1.22},
-    {"name":"Viento de Karakórum","score":"arco retorno gancho","height":-6,"launch":[-13,-4]},
-    {"name":"Tras la Duna","score":"cruce pausa suelo reverso","reach":1.11,"advance":1.18,"height":1}
+    {"name":"Talón de la Estepa","score":"carga","reach":0.92,"advance":1.2,"frames":[4,4,11,7]},
+    {"name":"Media Luna de Polvo","score":"carga arco cruce","reach":0.95,"advance":1.22,"frames":[13,9,19,11]},
+    {"name":"Viento de Karakórum","score":"arco retorno gancho","height":-6,"launch":[-14,-4],"frames":[8,12,17,12]},
+    {"name":"Tras la Duna","score":"cruce pausa suelo reverso","reach":1.11,"advance":1.13,"height":1,"frames":[13,11,21,10]}
   ]
 }

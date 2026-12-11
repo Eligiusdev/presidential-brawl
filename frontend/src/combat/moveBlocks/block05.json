@@ -1,38 +1,38 @@
 {
   "lincoln": [
-    {"name":"Punta de la tribuna","score":"punta","reach":1.13,"advance":0.78},
-    {"name":"Compás de nogal","score":"sarissa pausa retorno","reach":1.16,"advance":0.72},
-    {"name":"Elevación del atril","score":"alto gancho alto","reach":1.03,"height":-6,"launch":[-17,1]},
-    {"name":"Linde de la arboleda","score":"bajo pausa barrido","reach":1.16,"advance":0.7,"height":4}
+    {"name":"Punta de la tribuna","score":"punta","reach":1.13,"advance":0.78,"frames":[6,4,10,7]},
+    {"name":"Compás de nogal","score":"sarissa pausa retorno","reach":1.1,"advance":0.72,"frames":[11,14,18,10]},
+    {"name":"Elevación del atril","score":"alto gancho alto","reach":1.03,"height":-6,"launch":[-17,1],"frames":[10,11,20,11]},
+    {"name":"Linde de la arboleda","score":"bajo pausa barrido","reach":1.16,"advance":0.7,"height":4,"frames":[14,9,18,12]}
   ],
   "teddy": [
-    {"name":"Garra de barranco","score":"carga toque","reach":0.92,"advance":1.14},
-    {"name":"Embate del cañón rojo","score":"carga martillo cruce","reach":0.96,"advance":1.2},
-    {"name":"Brinco de peñasco","score":"carga gancho punta","reach":0.91,"advance":1.16,"launch":[-19,6]},
-    {"name":"Derrape de pedregal","score":"bajo cruce barrido","reach":0.93,"advance":1.18,"height":2}
+    {"name":"Garra de barranco","score":"carga toque","reach":0.92,"advance":1.14,"frames":[5,4,9,6]},
+    {"name":"Embate del cañón rojo","score":"carga martillo cruce","reach":0.96,"advance":1.16,"frames":[11,12,19,10]},
+    {"name":"Brinco de peñasco","score":"carga gancho punta","reach":0.91,"advance":1.16,"launch":[-19,6],"frames":[9,10,22,11]},
+    {"name":"Derrape de pedregal","score":"bajo cruce barrido","reach":0.93,"advance":1.18,"height":2,"frames":[8,16,19,9]}
   ],
   "fdr": [
-    {"name":"Pulso de pórtico","score":"toque alto","reach":0.87,"advance":0.78},
-    {"name":"Faroles del astillero","score":"orbe pausa orbe","advance":0.72},
-    {"name":"Boyas de ascenso","score":"arco arco alto","height":-8,"launch":[-16,-2]},
-    {"name":"Muelle de contracorriente","score":"suelo pausa retorno","reach":0.9,"advance":0.72,"height":3}
+    {"name":"Pulso de pórtico","score":"toque alto","reach":0.87,"advance":0.78,"frames":[5,3,8,6]},
+    {"name":"Faroles del astillero","score":"orbe pausa orbe","advance":0.72,"frames":[13,15,20,9]},
+    {"name":"Boyas de ascenso","score":"arco arco alto","height":-8,"launch":[-16,-2],"frames":[9,9,20,10]},
+    {"name":"Muelle de contracorriente","score":"suelo pausa retorno","reach":0.9,"advance":0.72,"height":3,"frames":[9,12,17,8]}
   ],
   "eisenhower": [
-    {"name":"Paso de bisagra","score":"punta toque","reach":1.02,"advance":0.95},
-    {"name":"Escuadra de bronce","score":"punta pausa carga martillo","reach":1.05,"advance":1.1},
-    {"name":"Pasarela de hierro","score":"alto punta gancho","reach":1.01,"launch":[-15,4]},
-    {"name":"Desvío de contrapeso","score":"retorno barrido","reach":1.03,"advance":0.88}
+    {"name":"Paso de bisagra","score":"punta toque","reach":1.02,"advance":0.95,"frames":[5,4,9,6]},
+    {"name":"Escuadra de bronce","score":"punta pausa carga martillo","reach":1.05,"advance":1.1,"frames":[11,11,17,10]},
+    {"name":"Pasarela de hierro","score":"alto punta gancho","reach":1.01,"launch":[-15,4],"frames":[9,11,20,11]},
+    {"name":"Desvío de contrapeso","score":"retorno barrido","reach":1.06,"advance":0.88,"frames":[14,11,22,10]}
   ],
   "kennedy": [
-    {"name":"Destello de proa","score":"alto toque","reach":0.88,"height":-4},
-    {"name":"Arco del horizonte","score":"arco alto arco","reach":0.82,"height":-5},
-    {"name":"Salto de las mareas","score":"gancho arco alto","reach":0.86,"height":-9,"launch":[-22,4]},
-    {"name":"Viraje de espuma","score":"bajo retorno arco","reach":0.89,"advance":0.79,"height":4}
+    {"name":"Destello de proa","score":"alto toque","reach":0.91,"height":-4,"frames":[5,4,10,6]},
+    {"name":"Arco del horizonte","score":"arco alto arco","reach":0.82,"height":-5,"frames":[12,12,17,10]},
+    {"name":"Salto de las mareas","score":"gancho arco alto","reach":0.86,"height":-9,"launch":[-22,4],"frames":[9,11,19,12]},
+    {"name":"Viraje de espuma","score":"bajo retorno arco","reach":0.89,"advance":0.79,"height":4,"frames":[11,16,20,8]}
   ],
   "trump": [
-    {"name":"Toque de marquesina","score":"toque toque bajo","reach":0.79,"advance":0.85},
-    {"name":"Umbral de latón","score":"martillo reverso","reach":1.1,"advance":1.03},
-    {"name":"Subida de reflector","score":"gancho martillo","reach":1.06,"height":-2,"launch":[-13,0]},
-    {"name":"Cierre de tramoya","score":"barrido pausa reverso martillo","reach":0.94,"advance":0.8,"height":5}
+    {"name":"Toque de marquesina","score":"toque toque bajo","reach":0.79,"advance":0.85,"frames":[6,4,10,5]},
+    {"name":"Umbral de latón","score":"martillo reverso","reach":1.1,"advance":0.96,"frames":[13,8,17,9]},
+    {"name":"Subida de reflector","score":"gancho martillo","reach":1.06,"height":-2,"launch":[-13,0],"frames":[9,11,22,10]},
+    {"name":"Cierre de tramoya","score":"barrido pausa reverso martillo","reach":0.94,"advance":0.8,"height":5,"frames":[10,12,21,11]}
   ]
 }

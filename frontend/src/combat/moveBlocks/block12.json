@@ -1,44 +1,44 @@
 {
   "sarmiento": [
-    {"name":"Subrayado Breve","score":"toque alto","reach":0.94},
-    {"name":"Diagonal de Tiza","score":"rayo arco pausa punta","reach":1.09,"advance":0.73},
-    {"name":"Escalera de Pizarra","score":"alto pausa alto","height":-6,"launch":[-20,2]},
-    {"name":"Margen de Retirada","score":"retorno orbe","reach":0.89,"height":2}
+    {"name":"Subrayado Breve","score":"toque alto","reach":0.94,"frames":[5,4,10,6]},
+    {"name":"Diagonal de Tiza","score":"rayo arco pausa punta","reach":1.09,"advance":0.73,"frames":[14,11,17,11]},
+    {"name":"Escalera de Pizarra","score":"alto pausa alto","height":-6,"launch":[-21,2],"frames":[9,10,22,12]},
+    {"name":"Margen de Retirada","score":"retorno orbe","reach":0.89,"height":2,"frames":[10,11,20,12]}
   ],
   "alfaro": [
-    {"name":"Tope de Andén","score":"carga bajo","advance":1.19,"reach":0.9},
-    {"name":"Cruce de Vías","score":"suelo carga barrido","advance":1.21,"reach":1.02},
-    {"name":"Rampa del Viaducto","score":"punta carga alto","advance":1.17,"launch":[-15,9]},
-    {"name":"Cambio de Agujas","score":"reverso suelo retorno","reach":1.17}
+    {"name":"Tope de Andén","score":"carga bajo","advance":1.19,"reach":0.9,"frames":[6,4,9,7]},
+    {"name":"Cruce de Vías","score":"suelo carga barrido","advance":1.21,"reach":1.02,"frames":[14,8,17,12]},
+    {"name":"Rampa del Viaducto","score":"punta carga alto","advance":1.17,"launch":[-14,10],"frames":[8,10,18,12]},
+    {"name":"Cambio de Agujas","score":"reverso suelo retorno","reach":1.17,"frames":[10,12,19,13]}
   ],
   "espartaco": [
-    {"name":"Codo del Anfiteatro","score":"toque martillo","reach":0.84},
-    {"name":"Brecha del Bronce","score":"carga martillo pausa cruce","reach":0.92,"advance":1.22},
-    {"name":"Pórtico de la Arena","score":"gancho cruce alto","advance":1.21,"launch":[-19,6]},
-    {"name":"Vuelta del Eslabón","score":"reverso carga barrido","reach":1.08,"advance":0.99}
+    {"name":"Codo del Anfiteatro","score":"toque martillo","reach":0.84,"frames":[4,4,9,6]},
+    {"name":"Brecha del Bronce","score":"carga martillo pausa cruce","reach":0.92,"advance":1.16,"frames":[14,10,16,10]},
+    {"name":"Pórtico de la Arena","score":"gancho cruce alto","advance":1.21,"launch":[-19,6],"frames":[10,9,22,11]},
+    {"name":"Vuelta del Eslabón","score":"reverso carga barrido","reach":1.08,"advance":0.99,"frames":[11,16,21,10]}
   ],
   "ricaurte": [
-    {"name":"Destello de Terciopelo","score":"toque bajo","reach":0.79},
-    {"name":"Dos Vetas de Luz","score":"rayo pausa rayo","advance":0.7},
-    {"name":"Chispa de Cornisa","score":"gancho suelo alto","reach":0.86,"launch":[-22,1]},
-    {"name":"Brasa en Retirada","score":"suelo pausa retorno arco","reach":1.1}
+    {"name":"Destello de Terciopelo","score":"toque bajo","reach":0.79,"frames":[4,4,10,6]},
+    {"name":"Dos Vetas de Luz","score":"rayo pausa rayo","advance":0.7,"frames":[12,11,17,9]},
+    {"name":"Chispa de Cornisa","score":"gancho suelo alto","reach":0.86,"launch":[-22,1],"frames":[8,10,19,10]},
+    {"name":"Brasa en Retirada","score":"suelo pausa retorno arco","reach":1.1,"frames":[11,15,20,8]}
   ],
   "abelardo": [
-    {"name":"Réplica de Atril","score":"punta reverso","reach":0.91,"advance":0.72},
-    {"name":"Dúplica de Terciopelo","score":"toque pausa martillo reverso","reach":0.98},
-    {"name":"Escalón de Audiencias","score":"alto pausa punta gancho","height":-3,"launch":[-18,3]},
-    {"name":"Sala en Silencio","score":"reverso pausa barrido punta","reach":1.09,"height":3}
+    {"name":"Réplica de Atril","score":"punta reverso","reach":0.91,"advance":0.72,"frames":[5,5,10,6]},
+    {"name":"Dúplica de Terciopelo","score":"toque pausa martillo reverso","reach":0.98,"frames":[11,8,20,11]},
+    {"name":"Escalón de Audiencias","score":"alto pausa punta gancho","height":-3,"launch":[-18,3],"frames":[9,9,22,12]},
+    {"name":"Sala en Silencio","score":"reverso pausa barrido punta","reach":1.09,"height":3,"frames":[9,11,18,9]}
   ],
   "xijinping": [
-    {"name":"Péndulo de Jade","score":"toque alto toque","reach":0.99},
-    {"name":"Sendero de Lotos","score":"suelo pausa orbe punta","reach":1.07},
-    {"name":"Ala de Porcelana","score":"alto arco alto gancho","height":-8,"launch":[-19,4]},
-    {"name":"Portal de Laca","score":"reverso orbe bajo","reach":1.13}
+    {"name":"Péndulo de Jade","score":"toque alto toque","reach":0.99,"frames":[5,4,9,6]},
+    {"name":"Sendero de Lotos","score":"suelo pausa orbe punta","reach":1.07,"frames":[13,13,16,10]},
+    {"name":"Ala de Porcelana","score":"alto arco alto gancho","height":-8,"launch":[-20,4],"frames":[8,11,19,11]},
+    {"name":"Portal de Laca","score":"reverso orbe bajo","reach":1.13,"frames":[12,8,19,10]}
   ],
   "kimjongun": [
-    {"name":"Cadencia de Acero","score":"bajo martillo","reach":1.06},
-    {"name":"Contrapeso de Hierro","score":"martillo carga pausa martillo","reach":1.1,"advance":1.23},
-    {"name":"Ascensor de Basalto","score":"martillo pausa gancho","reach":0.85,"launch":[-16,5]},
-    {"name":"Corona de Paektu","score":"barrido martillo pausa bajo","reach":1.22,"height":6}
+    {"name":"Cadencia de Acero","score":"bajo martillo","reach":1.06,"frames":[5,4,11,7]},
+    {"name":"Contrapeso de Hierro","score":"martillo carga pausa martillo","reach":1.1,"advance":1.16,"frames":[13,13,17,12]},
+    {"name":"Ascensor de Basalto","score":"martillo pausa gancho","reach":0.85,"launch":[-16,5],"frames":[9,12,21,12]},
+    {"name":"Corona de Paektu","score":"barrido martillo pausa bajo","reach":1.18,"height":6,"frames":[13,12,21,9]}
   ]
 }

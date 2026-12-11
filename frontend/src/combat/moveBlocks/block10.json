@@ -6,33 +6,33 @@
     {"name":"Anillo de bronce tesalio","score":"retorno barrido reverso","reach":1.08,"advance":0.68,"frames":[10,8,17,11]}
   ],
   "juana": [
-    {"name":"Alba de Domrémy","score":"alto punta","reach":1.07,"height":-2},
-    {"name":"Vigilia de Orleans","score":"punta pausa orbe alto","reach":1.21,"advance":0.71},
-    {"name":"Campanario en llamas","score":"alto alto gancho arco","reach":0.98,"height":-7,"launch":[-20,2]},
-    {"name":"Voto de ceniza","score":"reverso pausa suelo barrido","reach":1.15,"advance":0.66}
+    {"name":"Alba de Domrémy","score":"alto punta","reach":1.07,"height":-2,"frames":[5,4,9,5]},
+    {"name":"Vigilia de Orleans","score":"punta pausa orbe alto","reach":1.21,"advance":0.71,"frames":[14,8,19,11]},
+    {"name":"Campanario en llamas","score":"alto alto gancho arco","reach":0.98,"height":-7,"launch":[-20,2],"frames":[10,12,18,12]},
+    {"name":"Voto de ceniza","score":"reverso pausa suelo barrido","reach":1.15,"advance":0.66,"frames":[13,11,17,11]}
   ],
   "policarpa": [
-    {"name":"Dedal clandestino","score":"toque bajo","reach":0.85,"advance":0.82},
-    {"name":"Hilo de Santafé","score":"cruce retorno punta","reach":0.95,"advance":1.21},
-    {"name":"Atajo por las azoteas","score":"cruce arco reverso","reach":0.93,"height":-5,"launch":[-15,8]},
-    {"name":"Costura del señuelo","score":"bajo pausa retorno suelo","reach":1.19,"advance":0.72,"height":3}
+    {"name":"Dedal clandestino","score":"toque bajo","reach":0.85,"advance":0.82,"frames":[4,4,8,6]},
+    {"name":"Hilo de Santafé","score":"cruce retorno punta","reach":0.95,"advance":1.16,"frames":[10,10,18,9]},
+    {"name":"Atajo por las azoteas","score":"cruce arco reverso","reach":0.93,"height":-5,"launch":[-15,8],"frames":[9,12,18,10]},
+    {"name":"Costura del señuelo","score":"bajo pausa retorno suelo","reach":1.19,"advance":0.72,"height":3,"frames":[11,12,18,10]}
   ],
   "napoleon": [
-    {"name":"Compás de Ajaccio","score":"punta toque","reach":1.12},
-    {"name":"Cadencia del águila","score":"carga martillo carga","reach":0.99,"advance":1.22},
-    {"name":"Cornisa del Simplón","score":"carga gancho pausa punta","reach":1.04,"height":-6,"launch":[-17,6]},
-    {"name":"Media vuelta imperial","score":"cruce reverso martillo","reach":1.12,"advance":1.07}
+    {"name":"Compás de Ajaccio","score":"punta toque","reach":1.12,"frames":[5,4,9,6]},
+    {"name":"Cadencia del águila","score":"carga martillo carga","reach":0.99,"advance":1.16,"frames":[12,9,18,10]},
+    {"name":"Cornisa del Simplón","score":"carga gancho pausa punta","reach":1.04,"height":-6,"launch":[-17,6],"frames":[10,9,22,11]},
+    {"name":"Media vuelta imperial","score":"cruce reverso martillo","reach":1.12,"advance":1.07,"frames":[11,7,21,11]}
   ],
   "antoinette": [
-    {"name":"Reverencia de porcelana","score":"toque pausa bajo","reach":0.98,"advance":0.7},
-    {"name":"Jardín de espejos","score":"orbe pausa orbe arco","advance":0.65},
-    {"name":"Arabesco de cristal","score":"arco reverso arco","reach":1.03,"height":-3,"launch":[-18,-3]},
-    {"name":"Fuente del Trianón","score":"suelo arco pausa bajo","reach":0.89,"advance":0.7,"height":4}
+    {"name":"Reverencia de porcelana","score":"toque pausa bajo","reach":0.98,"advance":0.7,"frames":[5,5,10,6]},
+    {"name":"Jardín de espejos","score":"orbe pausa orbe arco","advance":0.65,"frames":[12,11,17,10]},
+    {"name":"Arabesco de cristal","score":"arco reverso arco","reach":1.03,"height":-3,"launch":[-18,-4],"frames":[11,10,21,11]},
+    {"name":"Fuente del Trianón","score":"suelo arco pausa bajo","reach":0.89,"advance":0.7,"height":4,"frames":[11,17,17,10]}
   ],
   "bathory": [
-    {"name":"Broche de amatista","score":"reverso alto","reach":1.07},
-    {"name":"Luna tras el vitral","score":"retorno orbe pausa punta","reach":1.2,"advance":0.71},
-    {"name":"Agujas de niebla","score":"reverso gancho reverso","reach":1.19,"height":-4,"launch":[-19,-2]},
-    {"name":"Cripta de terciopelo","score":"barrido pausa bajo retorno","reach":1.21,"advance":0.67,"height":4}
+    {"name":"Broche de amatista","score":"reverso alto","reach":1.07,"frames":[5,4,8,6]},
+    {"name":"Luna tras el vitral","score":"retorno orbe pausa punta","reach":1.2,"advance":0.71,"frames":[12,12,16,11]},
+    {"name":"Agujas de niebla","score":"reverso gancho reverso","reach":1.19,"height":-4,"launch":[-19,-2],"frames":[8,10,21,12]},
+    {"name":"Cripta de terciopelo","score":"barrido pausa bajo retorno","reach":1.16,"advance":0.67,"height":4,"frames":[14,11,17,12]}
   ]
 }

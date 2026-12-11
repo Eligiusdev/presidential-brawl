@@ -1,38 +1,38 @@
 {
   "juarez": [
-    {"name":"Trazo de cantera","score":"punta bajo","reach":0.98,"advance":0.76},
-    {"name":"Línea de obsidiana","score":"punta pausa punta","reach":1.21,"advance":0.79},
-    {"name":"Peldaños de cal","score":"alto gancho","reach":0.88,"height":-7,"launch":[-18,1]},
-    {"name":"Filo del zócalo","score":"bajo bajo barrido","reach":1.12,"advance":0.78,"height":6}
+    {"name":"Trazo de cantera","score":"punta bajo","reach":0.98,"advance":0.76,"frames":[5,4,8,5]},
+    {"name":"Línea de obsidiana","score":"punta pausa punta","reach":1.16,"advance":0.79,"frames":[13,12,20,9]},
+    {"name":"Peldaños de cal","score":"alto gancho","reach":0.88,"height":-7,"launch":[-18,1],"frames":[9,11,21,10]},
+    {"name":"Filo del zócalo","score":"bajo bajo barrido","reach":1.12,"advance":0.78,"height":6,"frames":[13,14,20,12]}
   ],
   "allende": [
-    {"name":"Vuelta del cobre","score":"reverso toque","reach":0.9,"advance":0.8},
-    {"name":"Compás de alameda","score":"cruce pausa retorno cruce","reach":1.03,"advance":1.04},
-    {"name":"Remolino de cordillera","score":"retorno gancho alto","reach":0.98,"height":-6,"launch":[-18,-2]},
-    {"name":"Raíz de greda","score":"barrido retorno bajo","reach":0.99,"advance":0.85,"height":6}
+    {"name":"Vuelta del cobre","score":"reverso toque","reach":0.9,"advance":0.8,"frames":[4,3,9,5]},
+    {"name":"Compás de alameda","score":"cruce pausa retorno cruce","reach":1.03,"advance":0.99,"frames":[12,14,16,9]},
+    {"name":"Remolino de cordillera","score":"retorno gancho alto","reach":0.98,"height":-6,"launch":[-18,-2],"frames":[10,12,22,9]},
+    {"name":"Raíz de greda","score":"barrido retorno bajo","reach":0.99,"advance":0.85,"height":6,"frames":[8,16,19,11]}
   ],
   "degaulle": [
-    {"name":"Toque de torreón","score":"alto","reach":1.23,"advance":0.76,"height":-6},
-    {"name":"Pórtico de piedra azul","score":"sarissa pausa punta","reach":1.22,"advance":0.68,"height":-3},
-    {"name":"Contrafuerte en vilo","score":"alto martillo gancho","reach":1.15,"height":-8,"launch":[-14,3]},
-    {"name":"Rastrillo del bastión","score":"barrido martillo","reach":1.22,"advance":0.72,"height":3}
+    {"name":"Toque de torreón","score":"alto","reach":1.17,"advance":0.76,"height":-6,"frames":[6,4,8,5]},
+    {"name":"Pórtico de piedra azul","score":"sarissa pausa punta","reach":1.22,"advance":0.68,"height":-3,"frames":[11,12,19,10]},
+    {"name":"Contrafuerte en vilo","score":"alto martillo gancho","reach":1.15,"height":-8,"launch":[-14,3],"frames":[9,12,19,11]},
+    {"name":"Rastrillo del bastión","score":"barrido martillo","reach":1.22,"advance":0.72,"height":3,"frames":[14,11,21,10]}
   ],
   "mitterrand": [
-    {"name":"Muesca de biblioteca","score":"toque punta","reach":0.83,"advance":0.75},
-    {"name":"Órbitas de tinta","score":"orbe pausa arco orbe","advance":0.7},
-    {"name":"Escalera de pergamino","score":"arco alto gancho","reach":0.82,"height":-8,"launch":[-16,2]},
-    {"name":"Margen de reverso","score":"suelo reverso pausa suelo","reach":0.78,"advance":0.72,"height":4}
+    {"name":"Muesca de biblioteca","score":"toque punta","reach":0.83,"advance":0.75,"frames":[5,4,9,5]},
+    {"name":"Órbitas de tinta","score":"orbe pausa arco orbe","advance":0.7,"frames":[12,16,17,11]},
+    {"name":"Escalera de pergamino","score":"arco alto gancho","reach":0.82,"height":-8,"launch":[-16,2],"frames":[10,9,20,12]},
+    {"name":"Margen de reverso","score":"suelo reverso pausa suelo","reach":0.78,"advance":0.72,"height":4,"frames":[14,16,18,12]}
   ],
   "chirac": [
-    {"name":"Giro de adoquín","score":"bajo retorno","reach":0.95,"advance":0.99,"height":4},
-    {"name":"Cruce de bulevares","score":"carga retorno barrido","reach":1.02,"advance":1.19},
-    {"name":"Atajo del farol","score":"cruce alto gancho","reach":0.94,"height":-4,"launch":[-18,8]},
-    {"name":"Bisagra del pavimento","score":"bajo pausa cruce bajo","reach":1.01,"advance":1.17,"height":3}
+    {"name":"Giro de adoquín","score":"bajo retorno","reach":0.95,"advance":0.99,"height":4,"frames":[5,4,8,6]},
+    {"name":"Cruce de bulevares","score":"carga retorno barrido","reach":1.02,"advance":1.19,"frames":[11,9,19,9]},
+    {"name":"Atajo del farol","score":"cruce alto gancho","reach":0.94,"height":-4,"launch":[-18,8],"frames":[9,11,23,11]},
+    {"name":"Bisagra del pavimento","score":"bajo pausa cruce bajo","reach":1.01,"advance":1.08,"height":3,"frames":[12,10,18,10]}
   ],
   "macron": [
-    {"name":"Quiebre de cristal","score":"cruce toque","reach":0.81,"advance":1.13},
-    {"name":"Finta de prisma","score":"rayo cruce pausa reverso","reach":0.89,"advance":1.09},
-    {"name":"Vértice luminoso","score":"cruce gancho cruce alto","reach":0.86,"height":-6,"launch":[-21,5]},
-    {"name":"Refracción de suelo","score":"bajo rayo retorno","reach":0.88,"advance":0.91,"height":5}
+    {"name":"Quiebre de cristal","score":"cruce toque","reach":0.81,"advance":1.08,"frames":[5,4,9,6]},
+    {"name":"Finta de prisma","score":"rayo cruce pausa reverso","reach":0.89,"advance":1.09,"frames":[12,11,18,10]},
+    {"name":"Vértice luminoso","score":"cruce gancho cruce alto","reach":0.86,"height":-6,"launch":[-21,5],"frames":[8,10,19,11]},
+    {"name":"Refracción de suelo","score":"bajo rayo retorno","reach":0.88,"advance":0.91,"height":5,"frames":[9,10,18,8]}
   ]
 }

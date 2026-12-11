@@ -1,38 +1,38 @@
 {
   "simo": [
-    {"name":"Quietud de Escarcha","score":"punta","reach":1.22,"advance":0.67},
-    {"name":"Eco del Lago Blanco","score":"rayo pausa suelo","reach":1.05},
-    {"name":"Cornisa Silenciosa","score":"reverso alto","reach":0.78,"launch":[-21,-3]},
-    {"name":"Huella Borrada","score":"retorno pausa bajo","reach":0.82,"height":4}
+    {"name":"Quietud de Escarcha","score":"punta","reach":1.24,"advance":0.67,"frames":[5,3,9,6]},
+    {"name":"Eco del Lago Blanco","score":"rayo pausa suelo","reach":1.05,"frames":[11,9,16,11]},
+    {"name":"Cornisa Silenciosa","score":"reverso alto","reach":0.78,"launch":[-21,-3],"frames":[10,9,17,12]},
+    {"name":"Huella Borrada","score":"retorno pausa bajo","reach":0.82,"height":4,"frames":[13,15,18,13]}
   ],
   "maduro": [
-    {"name":"Clave de Dos Tiempos","score":"toque pausa gancho","reach":0.93},
-    {"name":"Síncopa del Ávila","score":"arco pausa cruce","reach":0.98,"advance":1.11},
-    {"name":"Campana del Caribe","score":"alto gancho pausa reverso","height":-4,"launch":[-16,4]},
-    {"name":"Vuelta sobre el Compás","score":"bajo barrido pausa toque","reach":1.13}
+    {"name":"Clave de Dos Tiempos","score":"toque pausa gancho","reach":0.93,"frames":[5,4,9,6]},
+    {"name":"Síncopa del Ávila","score":"arco pausa cruce","reach":0.98,"advance":1.07,"frames":[14,12,16,12]},
+    {"name":"Campana del Caribe","score":"alto gancho pausa reverso","height":-4,"launch":[-16,4],"frames":[9,11,19,13]},
+    {"name":"Vuelta sobre el Compás","score":"bajo barrido pausa toque","reach":1.13,"frames":[11,8,19,9]}
   ],
   "putin": [
-    {"name":"Borde del Deshielo","score":"reverso punta","reach":1.17},
-    {"name":"Bisagra del Norte","score":"reverso pausa martillo","reach":1.14},
-    {"name":"Columna Boreal","score":"martillo alto","height":-7,"launch":[-17,0]},
-    {"name":"Placa Quebrada","score":"barrido pausa reverso","reach":1.24}
+    {"name":"Borde del Deshielo","score":"reverso punta","reach":1.17,"frames":[6,4,10,5]},
+    {"name":"Bisagra del Norte","score":"reverso pausa martillo","reach":1.14,"frames":[11,7,17,9]},
+    {"name":"Columna Boreal","score":"martillo alto","height":-7,"launch":[-17,0],"frames":[9,11,17,10]},
+    {"name":"Placa Quebrada","score":"barrido pausa reverso","reach":1.19,"frames":[10,16,17,12]}
   ],
   "xiomara": [
-    {"name":"Hoja de Ceiba","score":"alto toque","reach":0.87},
-    {"name":"Rama del Valle","score":"arco suelo pausa bajo","reach":0.93},
-    {"name":"Retoño entre Cumbres","score":"gancho arco toque","reach":0.87,"launch":[-22,2]},
-    {"name":"Círculo de Raíces","score":"suelo reverso barrido","reach":1.21}
+    {"name":"Hoja de Ceiba","score":"alto toque","reach":0.87,"frames":[5,5,9,6]},
+    {"name":"Rama del Valle","score":"arco suelo pausa bajo","reach":0.93,"frames":[13,8,19,12]},
+    {"name":"Retoño entre Cumbres","score":"gancho arco toque","reach":0.87,"launch":[-22,2],"frames":[8,10,20,13]},
+    {"name":"Círculo de Raíces","score":"suelo reverso barrido","reach":1.15,"frames":[14,12,19,10]}
   ],
   "diazcanel": [
-    {"name":"Palma de Muelle","score":"bajo punta","reach":0.96,"height":4},
-    {"name":"Resaca del Malecón","score":"suelo carga retorno","advance":1.2},
-    {"name":"Brisa de la Cresta","score":"carga alto arco","advance":1.17,"launch":[-17,7]},
-    {"name":"Doble Rompiente","score":"barrido arco pausa suelo","reach":1.03}
+    {"name":"Palma de Muelle","score":"bajo punta","reach":0.96,"height":4,"frames":[5,5,8,6]},
+    {"name":"Resaca del Malecón","score":"suelo carga retorno","advance":1.2,"frames":[13,7,17,10]},
+    {"name":"Brisa de la Cresta","score":"carga alto arco","advance":1.17,"launch":[-16,8],"frames":[10,10,19,11]},
+    {"name":"Doble Rompiente","score":"barrido arco pausa suelo","reach":1.03,"frames":[9,15,21,13]}
   ],
   "ortega": [
-    {"name":"Arista de Obsidiana","score":"martillo","reach":1.18,"height":1},
-    {"name":"Grieta del Basalto","score":"martillo pausa suelo barrido","reach":1.16,"advance":0.71},
-    {"name":"Peñasco del Cráter","score":"gancho martillo reverso","reach":0.84,"launch":[-15,1]},
-    {"name":"Anillo de Ceniza","score":"reverso barrido martillo bajo","reach":1.12,"height":6}
+    {"name":"Arista de Obsidiana","score":"martillo","reach":1.18,"height":1,"frames":[6,4,9,6]},
+    {"name":"Grieta del Basalto","score":"martillo pausa suelo barrido","reach":1.13,"advance":0.71,"frames":[11,11,16,12]},
+    {"name":"Peñasco del Cráter","score":"gancho martillo reverso","reach":0.84,"launch":[-15,1],"frames":[11,11,17,13]},
+    {"name":"Anillo de Ceniza","score":"reverso barrido martillo bajo","reach":1.12,"height":6,"frames":[11,9,17,9]}
   ]
 }

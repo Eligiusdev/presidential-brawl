@@ -1,38 +1,38 @@
 {
   "bolivar": [
-    {"name":"Pulso de la Cordillera","score":"toque carga","reach":0.94,"advance":1.15},
-    {"name":"Camino sin Mapa","score":"carga cruce pausa retorno","reach":0.96,"advance":1.2},
-    {"name":"Cresta Libertadora","score":"gancho alto","height":-5,"launch":[-16,7]},
-    {"name":"Hondonada del Alba","score":"bajo pausa punta","reach":1.08,"height":3}
+    {"name":"Pulso de la Cordillera","score":"toque carga","reach":0.94,"advance":1.15,"frames":[4,4,8,6]},
+    {"name":"Camino sin Mapa","score":"carga cruce pausa retorno","reach":0.96,"advance":1.12,"frames":[11,11,19,9]},
+    {"name":"Cresta Libertadora","score":"gancho alto","height":-5,"launch":[-16,8],"frames":[10,10,22,10]},
+    {"name":"Hondonada del Alba","score":"bajo pausa punta","reach":1.08,"height":3,"frames":[8,8,17,11]}
   ],
   "sanmartin": [
-    {"name":"Punta de Granadero","score":"punta pausa toque","reach":1.19,"advance":0.68},
-    {"name":"Paso de los Cóndores","score":"alto cruce punta","reach":1.06,"advance":1.11,"height":-2},
-    {"name":"Ala del Aconcagua","score":"alto pausa gancho alto","height":-8,"launch":[-20,2]},
-    {"name":"Nieve que Cede","score":"barrido pausa retorno","height":3,"advance":0.8}
+    {"name":"Punta de Granadero","score":"punta pausa toque","reach":1.16,"advance":0.68,"frames":[5,4,8,6]},
+    {"name":"Paso de los Cóndores","score":"alto cruce punta","reach":1.06,"advance":1.11,"height":-2,"frames":[10,9,16,10]},
+    {"name":"Ala del Aconcagua","score":"alto pausa gancho alto","height":-8,"launch":[-20,2],"frames":[10,10,21,11]},
+    {"name":"Nieve que Cede","score":"barrido pausa retorno","height":2,"advance":0.8,"frames":[13,11,18,9]}
   ],
   "ohiggins": [
-    {"name":"Vuelco del Roble","score":"toque pausa alto","reach":0.98},
-    {"name":"Ascuas del Sur","score":"martillo orbe","reach":0.86,"advance":0.7},
-    {"name":"Alero de Lluvia","score":"gancho arco pausa","height":-4,"launch":[-17,-2]},
-    {"name":"Patio de Piedra","score":"bajo suelo pausa barrido","reach":1.15,"advance":0.65,"height":4}
+    {"name":"Vuelco del Roble","score":"toque pausa alto","reach":0.98,"frames":[5,4,9,7]},
+    {"name":"Ascuas del Sur","score":"martillo orbe","reach":0.92,"advance":0.7,"frames":[13,9,19,10]},
+    {"name":"Alero de Lluvia","score":"gancho arco pausa","height":-4,"launch":[-18,-2],"frames":[11,11,19,11]},
+    {"name":"Patio de Piedra","score":"bajo suelo pausa barrido","reach":1.15,"advance":0.65,"height":4,"frames":[14,9,21,9]}
   ],
   "sucre": [
-    {"name":"Prueba del Compás","score":"alto pausa toque","reach":0.84,"advance":0.73},
-    {"name":"Compás Partido","score":"punta pausa retorno alto","reach":0.94,"advance":0.82},
-    {"name":"Ascenso de la Pampa","score":"gancho punta alto","height":-6,"reach":0.88,"launch":[-22,1]},
-    {"name":"La Falsa Apertura","score":"bajo pausa reverso","reach":1.14,"height":4}
+    {"name":"Prueba del Compás","score":"alto pausa toque","reach":0.84,"advance":0.73,"frames":[4,4,8,5]},
+    {"name":"Compás Partido","score":"punta pausa retorno alto","reach":0.94,"advance":0.77,"frames":[13,11,19,10]},
+    {"name":"Ascenso de la Pampa","score":"gancho punta alto","height":-6,"reach":0.88,"launch":[-22,1],"frames":[9,11,18,11]},
+    {"name":"La Falsa Apertura","score":"bajo pausa reverso","reach":1.1,"height":4,"frames":[8,12,17,12]}
   ],
   "wallace": [
-    {"name":"Toque del Cardo","score":"reverso pausa","reach":1.03},
-    {"name":"Portón de la Bruma","score":"sarissa pausa martillo","reach":1.19,"advance":0.7},
-    {"name":"Trueno del Glen","score":"martillo pausa gancho","height":-3,"launch":[-18,0]},
-    {"name":"Raíz del Páramo","score":"barrido pausa martillo bajo","reach":1.15,"height":6}
+    {"name":"Toque del Cardo","score":"reverso pausa","reach":1.03,"frames":[5,4,9,6]},
+    {"name":"Portón de la Bruma","score":"sarissa pausa martillo","reach":1.13,"advance":0.7,"frames":[12,11,18,9]},
+    {"name":"Trueno del Glen","score":"martillo pausa gancho","height":-3,"launch":[-18,0],"frames":[10,12,23,10]},
+    {"name":"Raíz del Páramo","score":"barrido pausa martillo bajo","reach":1.15,"height":4,"frames":[14,9,19,11]}
   ],
   "elcid": [
-    {"name":"Saludo de Burgos","score":"punta pausa reverso","reach":1.03,"advance":0.75},
-    {"name":"Pórtico del Campeador","score":"punta retorno punta","reach":1.16,"advance":0.8},
-    {"name":"Mirador de Castilla","score":"retorno pausa gancho alto","height":-6,"launch":[-19,-3]},
-    {"name":"Huella del Destierro","score":"bajo cruce pausa retorno","reach":0.91,"advance":1.17,"height":5}
+    {"name":"Saludo de Burgos","score":"punta pausa reverso","reach":1.03,"advance":0.75,"frames":[4,4,9,6]},
+    {"name":"Pórtico del Campeador","score":"punta retorno punta","reach":1.13,"advance":0.8,"frames":[10,10,16,9]},
+    {"name":"Mirador de Castilla","score":"retorno pausa gancho alto","height":-6,"launch":[-19,-4],"frames":[9,9,22,10]},
+    {"name":"Huella del Destierro","score":"bajo cruce pausa retorno","reach":0.91,"advance":1.17,"height":5,"frames":[11,16,16,9]}
   ]
 }

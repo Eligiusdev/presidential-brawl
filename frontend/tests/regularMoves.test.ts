@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { movesFor } from '../src/combat/roster.js';
 import { MOVE_BLOCKS, REGULAR_MOVE_BOOK_VERSION, type RegularMove } from '../src/combat/moveBlocks';
 import { PRESIDENTS_DATA } from '../src/data/presidents';
+import { DEFAULT_P1_KEYS } from '../src/config/defaultConfig';
+import { trainingMoveFrames } from '../src/training/moveFrames';
 import simdata from '../../engine/data/simdata.json';
 
 const slots = ['jab', 'neutral', 'up', 'down'] as const;
@@ -31,6 +33,37 @@ describe('catálogo de movimientos regulares', () => {
       });
     }
     expect(names.size).toBe(292);
+  });
+
+  it('declara los cuadros de los 292 comandos y los muestra en entrenamiento', () => {
+    const bounds = [[3, 3, 7, 4], [8, 5, 13, 7], [7, 7, 14, 8], [6, 6, 14, 7]];
+    const upper = [[8, 7, 13, 9], [17, 17, 23, 14], [13, 15, 25, 15], [17, 20, 24, 16]];
+    for (const block of MOVE_BLOCKS) {
+      for (const [id, authored] of Object.entries(block)) {
+        const fighter = PRESIDENTS_DATA.find(entry => entry.id === id)!;
+        const book = movesFor(fighter)!.book as Book;
+        const rows = trainingMoveFrames(fighter, DEFAULT_P1_KEYS);
+        expect(rows.map(row => row.name)).toEqual(authored.map(move => move.name));
+        authored.forEach((move, index) => {
+          const label = `${id}/${slots[index]}`;
+          expect(move.frames, label).toHaveLength(4);
+          expect(move.frames!.every((number, col) => Number.isInteger(number) &&
+            number >= bounds[index][col] && number <= upper[index][col]), label).toBe(true);
+          const [startup, active, recovery, damage] = move.frames!;
+          expect(rows[index].frames, label).toEqual({ startup, active, recovery, damage });
+          const sim = book[slots[index]];
+          expect(sim.dur, label).toBe(startup + active + recovery);
+          const first = startup + 1, last = startup + active;
+          const contact = sim.ph.flatMap(p => p.hb ? [...p.a] : []).concat(sim.sp.map(s => s.t));
+          expect(contact.every(tick => Number.isInteger(tick) && tick >= first && tick <= last), label).toBe(true);
+          expect(Math.min(...contact), label).toBe(first);
+          expect(Math.max(...contact), label).toBe(last);
+          const total = sim.ph.reduce((n, phase) => n + (phase.hb ? phase.dmg ?? 0 : 0), 0) +
+            sim.sp.reduce((n, shot) => n + shot.p.dmg, 0);
+          expect(total, label).toBeCloseTo(damage, 6);
+        });
+      }
+    }
   });
 
   it('usa el mismo alcance, trayectoria, fases y lanzamiento en TS y los datos Go', () => {

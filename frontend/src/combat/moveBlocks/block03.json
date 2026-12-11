@@ -1,38 +1,38 @@
 {
   "cardenas": [
-    { "name": "Chispa del Umbral", "score": "punta", "reach": 1.16 },
-    { "name": "Canal de Jade", "score": "suelo pausa rayo" },
-    { "name": "Dínamo Esmeralda", "score": "gancho arco", "reach": 0.89, "launch": [-18, 2] },
-    { "name": "Depósito de Aurora", "score": "orbe pausa barrido", "reach": 1.18, "height": 3 }
+    {"name":"Chispa del Umbral","score":"punta","reach":1.12,"frames":[5,4,8,5]},
+    {"name":"Canal de Jade","score":"suelo pausa rayo","frames":[14,10,18,10]},
+    {"name":"Dínamo Esmeralda","score":"gancho arco","reach":0.89,"launch":[-18,3],"frames":[10,12,23,11]},
+    {"name":"Depósito de Aurora","score":"orbe pausa barrido","reach":1.12,"height":3,"frames":[16,15,16,13]}
   ],
   "batlle": [
-    { "name": "Rúbrica de Cobre", "score": "toque reverso", "reach": 1.02 },
-    { "name": "Martillo de Plenario", "score": "punta pausa martillo", "reach": 1.2, "advance": 0.68 },
-    { "name": "Voto de la Torre", "score": "alto gancho pausa alto", "reach": 1.13, "launch": [-15, 0] },
-    { "name": "Contrafirma del Atril", "score": "reverso pausa bajo martillo", "reach": 1.11, "height": 4 }
+    {"name":"Rúbrica de Cobre","score":"toque reverso","reach":1.02,"frames":[5,4,10,5]},
+    {"name":"Martillo de Plenario","score":"punta pausa martillo","reach":1.15,"advance":0.68,"frames":[12,9,16,10]},
+    {"name":"Voto de la Torre","score":"alto gancho pausa alto","reach":1.13,"launch":[-16,0],"frames":[8,11,18,10]},
+    {"name":"Contrafirma del Atril","score":"reverso pausa bajo martillo","reach":1.11,"height":4,"frames":[9,8,19,11]}
   ],
   "mandela": [
-    { "name": "Puños de Bronce", "score": "toque toque alto", "reach": 0.87 },
-    { "name": "Paso del Horizonte", "score": "carga cruce retorno", "reach": 0.88, "advance": 1.19 },
-    { "name": "Ascenso de Granito", "score": "gancho alto martillo", "reach": 0.84, "launch": [-19, 1] },
-    { "name": "Raíz Invicta", "score": "bajo martillo barrido", "reach": 0.92, "height": 1 }
+    {"name":"Puños de Bronce","score":"toque toque alto","reach":0.89,"frames":[4,4,10,6]},
+    {"name":"Paso del Horizonte","score":"carga cruce retorno","reach":0.88,"advance":1.15,"frames":[10,9,18,10]},
+    {"name":"Ascenso de Granito","score":"gancho alto martillo","reach":0.84,"launch":[-19,1],"frames":[8,12,21,11]},
+    {"name":"Raíz Invicta","score":"bajo martillo barrido","reach":0.94,"height":1,"frames":[12,8,18,11]}
   ],
   "nkrumah": [
-    { "name": "Punta del Alba Solar", "score": "punta toque", "reach": 1.23, "height": -3 },
-    { "name": "Meridiano Radiante", "score": "rayo rayo pausa arco" },
-    { "name": "Cenit de Ámbar", "score": "alto arco arco", "height": -7, "launch": [-17, 5] },
-    { "name": "Sol de Órbita Baja", "score": "orbe suelo pausa orbe" }
+    {"name":"Punta del Alba Solar","score":"punta toque","reach":1.16,"height":-3,"frames":[4,4,8,5]},
+    {"name":"Meridiano Radiante","score":"rayo rayo pausa arco","frames":[11,10,16,9]},
+    {"name":"Cenit de Ámbar","score":"alto arco arco","height":-7,"launch":[-17,4],"frames":[9,11,18,10]},
+    {"name":"Sol de Órbita Baja","score":"orbe suelo pausa orbe","frames":[11,10,18,10]}
   ],
   "petro": [
-    { "name": "Salpique de Estuario", "score": "toque bajo", "reach": 0.94 },
-    { "name": "Deriva de Turquesa", "score": "cruce pausa retorno carga", "reach": 0.88, "advance": 1.24 },
-    { "name": "Corriente del Vértice", "score": "cruce gancho", "advance": 1.2, "launch": [-16, 8] },
-    { "name": "Remanso de Loto", "score": "retorno orbe bajo", "height": 3 }
+    {"name":"Salpique de Estuario","score":"toque bajo","reach":0.94,"frames":[5,4,11,7]},
+    {"name":"Deriva de Turquesa","score":"cruce pausa retorno carga","reach":0.88,"advance":1.17,"frames":[11,10,16,9]},
+    {"name":"Corriente del Vértice","score":"cruce gancho","advance":1.2,"launch":[-16,9],"frames":[10,10,20,10]},
+    {"name":"Remanso de Loto","score":"retorno orbe bajo","height":3,"frames":[12,14,19,8]}
   ],
   "santos": [
-    { "name": "Sello de Facetas", "score": "toque punta", "reach": 1.11 },
-    { "name": "Quiebre de Vitrina", "score": "reverso punta orbe", "reach": 1.17 },
-    { "name": "Prisma de Escalada", "score": "alto arco gancho pausa", "reach": 1.09, "launch": [-20, 4] },
-    { "name": "Bisagra de Cristal", "score": "bajo pausa retorno barrido", "reach": 1.12, "height": 2 }
+    {"name":"Sello de Facetas","score":"toque punta","reach":1.11,"frames":[5,4,9,5]},
+    {"name":"Quiebre de Vitrina","score":"reverso punta orbe","reach":1.11,"frames":[12,10,16,12]},
+    {"name":"Prisma de Escalada","score":"alto arco gancho pausa","reach":1.09,"launch":[-21,4],"frames":[10,12,23,12]},
+    {"name":"Bisagra de Cristal","score":"bajo pausa retorno barrido","reach":1.12,"height":2,"frames":[13,11,17,12]}
   ]
 }

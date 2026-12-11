@@ -1,38 +1,38 @@
 {
   "kalam": [
-    { "name": "Calibración de Titanio", "score": "punta", "reach": 1.1, "height": -5 },
-    { "name": "Bitácora de Cometas", "score": "arco pausa rayo rayo" },
-    { "name": "Despegue Boreal", "score": "gancho arco alto arco", "reach": 0.86, "launch": [-23, 2] },
-    { "name": "Sonda de Perímetro", "score": "suelo pausa bajo suelo", "reach": 1.06 }
+    {"name":"Calibración de Titanio","score":"punta","reach":1.1,"height":-5,"frames":[5,3,8,7]},
+    {"name":"Bitácora de Cometas","score":"arco pausa rayo rayo","frames":[13,14,17,9]},
+    {"name":"Despegue Boreal","score":"gancho arco alto arco","reach":0.86,"launch":[-23,2],"frames":[9,10,23,10]},
+    {"name":"Sonda de Perímetro","score":"suelo pausa bajo suelo","reach":1.06,"frames":[11,17,20,13]}
   ],
   "uribe": [
-    { "name": "Tranco de Arcilla", "score": "bajo toque", "reach": 1.02, "height": 1 },
-    { "name": "Viraje de Ladera", "score": "punta retorno carga", "reach": 1.14, "advance": 1.1 },
-    { "name": "Arista del Robledal", "score": "alto gancho reverso", "reach": 1.1, "height": -5, "launch": [-18, 4] },
-    { "name": "Quiebre del Pedregal", "score": "barrido pausa bajo", "reach": 1.23, "height": 3 }
+    {"name":"Tranco de Arcilla","score":"bajo toque","reach":1.02,"height":1,"frames":[5,4,10,6]},
+    {"name":"Viraje de Ladera","score":"punta retorno carga","reach":1.14,"advance":1.03,"frames":[12,12,19,12]},
+    {"name":"Arista del Robledal","score":"alto gancho reverso","reach":1.1,"height":-5,"launch":[-18,4],"frames":[10,9,21,12]},
+    {"name":"Quiebre del Pedregal","score":"barrido pausa bajo","reach":1.23,"height":3,"frames":[12,11,16,12]}
   ],
   "duque": [
-    { "name": "Nudillo Mandarina", "score": "toque martillo", "reach": 0.85 },
-    { "name": "Molde de Terracota", "score": "carga pausa martillo martillo", "reach": 0.89, "advance": 0.84 },
-    { "name": "Horno de Luciérnagas", "score": "alto toque martillo gancho", "reach": 0.83, "launch": [-14, 1] },
-    { "name": "Golpe de Yunque Ámbar", "score": "martillo pausa barrido suelo", "reach": 1.01, "height": 2 }
+    {"name":"Nudillo Mandarina","score":"toque martillo","reach":0.85,"frames":[6,4,9,5]},
+    {"name":"Molde de Terracota","score":"carga pausa martillo martillo","reach":0.89,"advance":0.88,"frames":[12,15,16,9]},
+    {"name":"Horno de Luciérnagas","score":"alto toque martillo gancho","reach":0.83,"launch":[-14,1],"frames":[9,11,18,10]},
+    {"name":"Golpe de Yunque Ámbar","score":"martillo pausa barrido suelo","reach":1.01,"height":2,"frames":[14,8,18,12]}
   ],
   "bukele": [
-    { "name": "Tic de Neón", "score": "toque cruce", "reach": 0.84, "advance": 1.23 },
-    { "name": "Parpadeo de Obsidiana", "score": "carga cruce cruce", "reach": 0.76, "advance": 1.25 },
-    { "name": "Baliza de Medianoche", "score": "cruce alto pausa gancho", "advance": 1.22, "launch": [-15, 9] },
-    { "name": "Contraluz de Basalto", "score": "retorno reverso pausa bajo", "reach": 0.97, "height": 2 }
+    {"name":"Tic de Neón","score":"toque cruce","reach":0.84,"advance":1.23,"frames":[4,4,9,5]},
+    {"name":"Parpadeo de Obsidiana","score":"carga cruce cruce","reach":0.76,"advance":1.18,"frames":[10,12,19,10]},
+    {"name":"Baliza de Medianoche","score":"cruce alto pausa gancho","advance":1.22,"launch":[-15,9],"frames":[9,11,22,12]},
+    {"name":"Contraluz de Basalto","score":"retorno reverso pausa bajo","reach":0.97,"height":2,"frames":[12,12,21,9]}
   ],
   "sheinbaum": [
-    { "name": "Vector de Turmalina", "score": "punta alto", "reach": 1.04, "height": -4 },
-    { "name": "Órbita Quebrada", "score": "orbe cruce retorno", "reach": 0.95, "advance": 1.12 },
-    { "name": "Trayectoria de Nácar", "score": "arco gancho alto", "reach": 0.93, "launch": [-21, -3] },
-    { "name": "Anillo de Interferencia", "score": "reverso orbe pausa suelo", "height": 2 }
+    {"name":"Vector de Turmalina","score":"punta alto","reach":1.04,"height":-4,"frames":[6,4,9,7]},
+    {"name":"Órbita Quebrada","score":"orbe cruce retorno","reach":0.95,"advance":1.12,"frames":[12,12,18,11]},
+    {"name":"Trayectoria de Nácar","score":"arco gancho alto","reach":0.93,"launch":[-21,-3],"frames":[10,12,20,12]},
+    {"name":"Anillo de Interferencia","score":"reverso orbe pausa suelo","height":2,"frames":[12,9,21,11]}
   ],
   "noboa": [
-    { "name": "Compás de Mangle", "score": "toque bajo toque", "reach": 0.99 },
-    { "name": "Rompeolas de Cuarzo", "score": "punta pausa carga reverso", "reach": 1.08, "advance": 1.07 },
-    { "name": "Resorte de Bajamar", "score": "gancho alto retorno", "reach": 1.04, "launch": [-19, 6] },
-    { "name": "Trampa de Arena Blanca", "score": "suelo barrido reverso", "reach": 1.09, "height": 4 }
+    {"name":"Compás de Mangle","score":"toque bajo toque","reach":0.99,"frames":[5,4,8,5]},
+    {"name":"Rompeolas de Cuarzo","score":"punta pausa carga reverso","reach":1.08,"advance":1.07,"frames":[12,10,17,10]},
+    {"name":"Resorte de Bajamar","score":"gancho alto retorno","reach":1.04,"launch":[-19,6],"frames":[8,11,23,11]},
+    {"name":"Trampa de Arena Blanca","score":"suelo barrido reverso","reach":1.04,"height":4,"frames":[13,8,16,10]}
   ]
 }
